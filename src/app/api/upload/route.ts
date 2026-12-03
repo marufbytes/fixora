@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { v2 as cloudinary } from "cloudinary";
 import { getSessionUser } from "@/lib/rbac";
 
-const ALLOWED_TYPES: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-};
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB
 
@@ -25,8 +20,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "File is required" }, { status: 400 });
     }
 
-    const ext = ALLOWED_TYPES[file.type];
-    if (!ext) {
+    if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json(
         { error: "Only JPG, PNG, and WEBP images are allowed" },
         { status: 400 },
@@ -40,24 +34,41 @@ export async function POST(req: Request) {
       );
     }
 
-    const baseName = path
-      .basename(file.name, path.extname(file.name))
-      .replace(/[^a-zA-Z0-9_-]/g, "-")
-      .replace(/-+/g, "-")
-      .slice(0, 40) || "photo";
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
-    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const savedName = `${baseName}-${uniqueSuffix}${ext}`;
+    if (!cloudName || !apiKey || !apiSecret) {
+      return NextResponse.json(
+        { error: "Image storage is not configured" },
+        { status: 500 },
+      );
+    }
 
-    const uploadDir = path.join(process.cwd(), "public", "uploads");
-    await mkdir(uploadDir, { recursive: true });
+    cloudinary.config({
+      cloud_name: cloudName,
+      api_key: apiKey,
+      api_secret: apiSecret,
+      secure: true,
+    });
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    await writeFile(path.join(uploadDir, savedName), buffer);
+
+    const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream({ folder: "fixora", resource_type: "image" }, (error, uploaded) => {
+          if (error || !uploaded) {
+            reject(error ?? new Error("Cloudinary upload failed"));
+            return;
+          }
+          resolve(uploaded);
+        })
+        .end(buffer);
+    });
 
     return NextResponse.json(
       {
-        url: `/uploads/${savedName}`,
+        url: result.secure_url,
         fileName: file.name,
       },
       { status: 201 },
