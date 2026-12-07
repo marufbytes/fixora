@@ -18,6 +18,7 @@ import {
 import PageHeader from "@/components/ui/PageHeader";
 import { formatDate } from "@/components/ui/Badges";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
+import { PASSWORD_POLICY_MESSAGE, validatePassword } from "@/lib/validation";
 
 export interface UserProfileData {
   id: string;
@@ -110,8 +111,9 @@ export default function SettingsManager({ profile }: { profile: UserProfileData 
     setPasswordError("");
     setPasswordSuccess("");
 
-    if (newPassword.length < 6) {
-      setPasswordError("New password must be at least 6 characters.");
+    const pwCheck = validatePassword(newPassword);
+    if (!pwCheck.valid) {
+      setPasswordError(pwCheck.error ?? PASSWORD_POLICY_MESSAGE);
       return;
     }
 
@@ -336,7 +338,7 @@ export default function SettingsManager({ profile }: { profile: UserProfileData 
                 Security &amp; Password
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Update your account password. Use at least 6 characters.
+                {PASSWORD_POLICY_MESSAGE}
               </p>
             </div>
 
@@ -380,7 +382,7 @@ export default function SettingsManager({ profile }: { profile: UserProfileData 
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
+                  placeholder="Min. 6 chars & 1 uppercase letter"
                   className={inputClass}
                 />
               </div>

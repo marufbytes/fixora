@@ -78,8 +78,10 @@ function parseMonthRange(monthParam?: string | null): {
 export async function getMonthlyReportMetrics(params?: {
   month?: string | null;
   buildingId?: string | null;
+  ownerId?: string | null;
 }): Promise<MonthlyReportMetrics> {
   const { month, start, end, periodLabel } = parseMonthRange(params?.month);
+  const tenantOwnerId = typeof params?.ownerId === "string" && params.ownerId.trim() ? params.ownerId.trim() : null;
   const rawBuildingId =
     typeof params?.buildingId === "string" &&
     params.buildingId.trim() &&
@@ -91,8 +93,11 @@ export async function getMonthlyReportMetrics(params?: {
   let effectiveBuildingId: string | null = null;
 
   if (rawBuildingId) {
-    const b = await prisma.building.findUnique({
-      where: { id: rawBuildingId },
+    const b = await prisma.building.findFirst({
+      where: {
+        id: rawBuildingId,
+        ...(tenantOwnerId ? { ownerId: tenantOwnerId } : {}),
+      },
       select: { id: true, name: true },
     });
     if (b) {
@@ -101,15 +106,24 @@ export async function getMonthlyReportMetrics(params?: {
     }
   }
 
-  const where: Record<string, unknown> = {
-    createdAt: { gte: start, lt: end },
-  };
-  if (effectiveBuildingId) {
-    where.OR = [
-      { buildingId: effectiveBuildingId },
-      { unit: { buildingId: effectiveBuildingId } },
-    ];
+  const andFilters: Record<string, unknown>[] = [{ createdAt: { gte: start, lt: end } }];
+  if (tenantOwnerId) {
+    andFilters.push({
+      OR: [
+        { building: { ownerId: tenantOwnerId } },
+        { unit: { building: { ownerId: tenantOwnerId } } },
+      ],
+    });
   }
+  if (effectiveBuildingId) {
+    andFilters.push({
+      OR: [
+        { buildingId: effectiveBuildingId },
+        { unit: { buildingId: effectiveBuildingId } },
+      ],
+    });
+  }
+  const where: Record<string, unknown> = { AND: andFilters };
 
   const complaints = await prisma.complaint.findMany({
     where,

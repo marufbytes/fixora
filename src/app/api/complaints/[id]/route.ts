@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES, type SessionUser } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES, type SessionUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import {
   formatTicketId,
@@ -36,7 +36,7 @@ export const complaintDetailSelect = {
       id: true,
       floor: true,
       unitNumber: true,
-      building: { select: { id: true, name: true, address: true } },
+      building: { select: { id: true, name: true, address: true, ownerId: true } },
     },
   },
   category: { select: { id: true, name: true } },
@@ -99,14 +99,36 @@ export const complaintDetailSelect = {
   },
 } as const;
 
-function canAccessTicket(
+export function canAccessTicket(
   user: SessionUser,
-  complaint: { residentId: string; technicianId: string | null },
+  complaint: {
+    residentId: string;
+    technicianId: string | null;
+    unit: { building: { ownerId: string } };
+  },
 ): boolean {
+  const tenantOwnerId = getTenantOwnerId(user);
+  const ticketOwnerId = complaint.unit.building.ownerId;
+  if (!tenantOwnerId || tenantOwnerId !== ticketOwnerId) {
+    return false;
+  }
   if (STAFF_ROLES.includes(user.role)) return true;
   if (user.role === "RESIDENT") return complaint.residentId === user.id;
   if (user.role === "TECHNICIAN") return complaint.technicianId === user.id;
   return false;
+}
+
+async function getTenantStaffIds(ticketOwnerId: string): Promise<string[]> {
+  const rows = await prisma.user.findMany({
+    where: {
+      OR: [
+        { id: ticketOwnerId, role: "OWNER" },
+        { role: "MANAGER", ownerId: ticketOwnerId },
+      ],
+    },
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -138,7 +160,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   if (complaint.aiAnalysis?.duplicateOfId) {
     duplicateComplaint = await prisma.complaint.findUnique({
-      where: { id: complaint.aiAnalysis.duplicateOfId },
+      where: {
+        id: complaint.aiAnalysis.duplicateOfId,
+        unit: { building: { ownerId: complaint.unit.building.ownerId } },
+      },
       select: { id: true, title: true, status: true, createdAt: true },
     });
   }
@@ -163,7 +188,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       categoryId: true,
       residentId: true,
       technicianId: true,
-      unit: { select: { unitNumber: true, building: { select: { name: true } } } },
+      unit: { select: { unitNumber: true, building: { select: { name: true, ownerId: true } } } },
     },
   });
 
@@ -174,6 +199,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!canAccessTicket(user, existing)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  const ticketOwnerId = existing.unit.building.ownerId;
 
   try {
     const body = await req.json();
@@ -193,10 +220,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
       const tech = await prisma.user.findUnique({
         where: { id: technicianId },
-        select: { id: true, name: true, role: true },
+        select: { id: true, name: true, role: true, ownerId: true },
       });
-      if (!tech || tech.role !== "TECHNICIAN") {
-        return NextResponse.json({ error: "Selected user is not a valid technician" }, { status: 400 });
+      if (!tech || tech.role !== "TECHNICIAN" || tech.ownerId !== ticketOwnerId) {
+        return NextResponse.json(
+          { error: "Selected technician does not belong to your workspace" },
+          { status: 403 },
+        );
       }
 
       const nextStatus: ComplaintStatus =
@@ -393,10 +423,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           ? body.completionFileName.trim()
           : null;
 
-      const staffUsers = await prisma.user.findMany({
-        where: { role: { in: ["MANAGER", "OWNER"] } },
-        select: { id: true },
-      });
+      const tenantStaffIds = await getTenantStaffIds(ticketOwnerId);
 
       const updated = await prisma.$transaction(async (tx) => {
         if (completionImageUrl) {
@@ -423,8 +450,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
         const recipients = new Set<string>();
         if (existing.residentId !== user.id) recipients.add(existing.residentId);
-        for (const s of staffUsers) {
-          if (s.id !== user.id) recipients.add(s.id);
+        for (const sid of tenantStaffIds) {
+          if (sid !== user.id) recipients.add(sid);
         }
 
         if (recipients.size > 0) {
@@ -462,10 +489,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         );
       }
 
-      const staffUsers = await prisma.user.findMany({
-        where: { role: { in: ["MANAGER", "OWNER"] } },
-        select: { id: true },
-      });
+      const tenantStaffIds = await getTenantStaffIds(ticketOwnerId);
 
       const updated = await prisma.$transaction(async (tx) => {
         await tx.statusHistory.create({
@@ -482,8 +506,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         if (existing.technicianId && existing.technicianId !== user.id) {
           recipients.add(existing.technicianId);
         }
-        for (const s of staffUsers) {
-          if (s.id !== user.id) recipients.add(s.id);
+        for (const sid of tenantStaffIds) {
+          if (sid !== user.id) recipients.add(sid);
         }
 
         if (recipients.size > 0) {
@@ -522,11 +546,21 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const existing = await prisma.complaint.findUnique({
     where: { id },
-    select: { id: true, status: true, residentId: true },
+    select: {
+      id: true,
+      status: true,
+      residentId: true,
+      technicianId: true,
+      unit: { select: { building: { select: { ownerId: true } } } },
+    },
   });
 
   if (!existing) {
     return NextResponse.json({ error: "Complaint not found" }, { status: 404 });
+  }
+
+  if (!canAccessTicket(user, existing)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const allowedRole =

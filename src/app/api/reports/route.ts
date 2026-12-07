@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES } from "@/lib/rbac";
 import { getMonthlyReportMetrics } from "@/lib/reports";
 
 export async function GET(req: Request) {
@@ -11,12 +11,17 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden: You are not assigned to an Owner workspace" }, { status: 403 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const month = searchParams.get("month");
     const buildingId = searchParams.get("buildingId");
 
-    const metrics = await getMonthlyReportMetrics({ month, buildingId });
+    const metrics = await getMonthlyReportMetrics({ month, buildingId, ownerId: tenantOwnerId });
     return NextResponse.json({ metrics });
   } catch {
     return NextResponse.json({ error: "Failed to load report metrics" }, { status: 500 });

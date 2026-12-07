@@ -50,6 +50,9 @@ model User {
   organization   Organization? @relation("OrganizationMembers", fields: [organizationId], references: [id], onDelete: SetNull)
   unitId         String?
   unit           Unit?         @relation("UnitResidents", fields: [unitId], references: [id], onDelete: SetNull)
+  // Tenant root: the OWNER this user belongs to. OWNER users have ownerId = null.
+  ownerId        String?
+  owner          User?         @relation("OwnerTeam", fields: [ownerId], references: [id], onDelete: SetNull)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @default(now()) @updatedAt
 
@@ -63,7 +66,11 @@ model User {
   attachments         Attachment[]    @relation("UserAttachments")
   statusChanges       StatusHistory[] @relation("UserStatusChanges")
   notifications       Notification[]  @relation("UserNotifications")
+  teamMembers         User[]          @relation("OwnerTeam")
+  joinRequestsSent    JoinRequest[]   @relation("JoinRequester")
+  joinRequestsReceived JoinRequest[]  @relation("JoinOwner")
 
+  @@index([ownerId])
   @@index([organizationId])
   @@index([unitId])
   @@index([role])
@@ -97,8 +104,9 @@ model Building {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @default(now()) @updatedAt
 
-  units      Unit[]
-  complaints Complaint[]
+  units        Unit[]
+  complaints   Complaint[]
+  joinRequests JoinRequest[]
 
   @@index([organizationId])
   @@index([ownerId])
@@ -260,4 +268,25 @@ model AIAnalysis {
   createdAt            DateTime  @default(now())
 
   @@index([duplicateOfId])
+}
+
+
+model JoinRequest {
+  id            String   @id @default(cuid())
+  requesterId   String
+  requester     User     @relation("JoinRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  ownerId       String
+  owner         User     @relation("JoinOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  requestedRole Role
+  buildingId    String?
+  building      Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  message       String?
+  // PENDING | ACCEPTED | REJECTED | CANCELLED
+  status        String   @default("PENDING")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  @@index([requesterId])
+  @@index([ownerId, status])
+  @@index([buildingId])
 }

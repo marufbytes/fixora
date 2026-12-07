@@ -4,7 +4,7 @@ import NewComplaintForm, {
   type ComplaintBuildingOption,
   type ComplaintCategoryOption,
 } from "@/components/dashboard/NewComplaintForm";
-import { COMPLAINT_SUBMITTERS, requireRole } from "@/lib/rbac";
+import { COMPLAINT_SUBMITTERS, getTenantOwnerId, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "New Complaint" };
@@ -15,15 +15,21 @@ export default async function NewComplaintPage() {
     redirect("/dashboard/complaints");
   }
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    redirect("/dashboard");
+  }
+
   const [dbUser, buildingRows, categoryRows] = await Promise.all([
     prisma.user.findUnique({
       where: { id: user.id },
       select: {
         unitId: true,
-        unit: { select: { id: true, buildingId: true } },
+        unit: { select: { id: true, buildingId: true, building: { select: { ownerId: true } } } },
       },
     }),
     prisma.building.findMany({
+      where: { ownerId: tenantOwnerId },
       orderBy: { name: "asc" },
       select: {
         id: true,
@@ -35,6 +41,9 @@ export default async function NewComplaintPage() {
       },
     }),
     prisma.category.findMany({
+      where: {
+        OR: [{ organizationId: null }, { organization: { ownerId: tenantOwnerId } }],
+      },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -42,9 +51,11 @@ export default async function NewComplaintPage() {
 
   const buildings: ComplaintBuildingOption[] = buildingRows;
   const categories: ComplaintCategoryOption[] = categoryRows;
-  const defaultBuildingId = dbUser?.unit?.buildingId ?? buildings[0]?.id ?? "";
+  const validLinkedUnit =
+    dbUser?.unit?.building.ownerId === tenantOwnerId ? dbUser.unit : null;
+  const defaultBuildingId = validLinkedUnit?.buildingId ?? buildings[0]?.id ?? "";
   const defaultUnitId =
-    dbUser?.unit?.id ??
+    validLinkedUnit?.id ??
     buildings.find((b) => b.id === defaultBuildingId)?.units[0]?.id ??
     "";
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { analyzeComplaint, type TriagePriority } from "@/lib/ai";
-import { COMPLAINT_SUBMITTERS, complaintScope, getSessionUser } from "@/lib/rbac";
+import { COMPLAINT_SUBMITTERS, complaintScope, getSessionUser, getTenantOwnerId } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import type { ComplaintPriority, ComplaintStatus } from "@/components/ui/Badges";
 
@@ -32,7 +32,7 @@ export const complaintListSelect = {
       id: true,
       floor: true,
       unitNumber: true,
-      building: { select: { id: true, name: true } },
+      building: { select: { id: true, name: true, ownerId: true } },
     },
   },
   category: { select: { id: true, name: true } },
@@ -58,32 +58,39 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ complaints: [] });
+  }
+
   const { searchParams } = new URL(req.url);
   const statusParam = searchParams.get("status")?.trim();
   const priorityParam = searchParams.get("priority")?.trim();
   const categoryIdParam = searchParams.get("categoryId")?.trim();
   const searchParam = searchParams.get("search")?.trim();
 
-  const where: Record<string, unknown> = { ...complaintScope(user) };
+  const andFilters: Record<string, unknown>[] = [complaintScope(user)];
 
   if (statusParam && VALID_STATUSES.includes(statusParam as ComplaintStatus)) {
-    where.status = statusParam;
+    andFilters.push({ status: statusParam });
   }
   if (priorityParam && VALID_PRIORITIES.includes(priorityParam as ComplaintPriority)) {
-    where.priority = priorityParam;
+    andFilters.push({ priority: priorityParam });
   }
   if (categoryIdParam) {
-    where.categoryId = categoryIdParam;
+    andFilters.push({ categoryId: categoryIdParam });
   }
   if (searchParam) {
-    where.OR = [
-      { title: { contains: searchParam, mode: "insensitive" } },
-      { description: { contains: searchParam, mode: "insensitive" } },
-    ];
+    andFilters.push({
+      OR: [
+        { title: { contains: searchParam, mode: "insensitive" } },
+        { description: { contains: searchParam, mode: "insensitive" } },
+      ],
+    });
   }
 
   const complaints = await prisma.complaint.findMany({
-    where,
+    where: { AND: andFilters },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: complaintListSelect,
@@ -99,6 +106,14 @@ export async function POST(req: Request) {
   }
   if (!COMPLAINT_SUBMITTERS.includes(user.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json(
+      { error: "Forbidden: You must join an Owner's workspace before submitting complaints" },
+      { status: 403 },
+    );
   }
 
   try {
@@ -141,15 +156,30 @@ export async function POST(req: Request) {
 
     const unit = await prisma.unit.findUnique({
       where: { id: unitId },
-      select: { id: true, unitNumber: true, buildingId: true, building: { select: { name: true } } },
+      select: {
+        id: true,
+        unitNumber: true,
+        buildingId: true,
+        building: { select: { name: true, ownerId: true } },
+      },
     });
     if (!unit) {
       return NextResponse.json({ error: "Selected unit was not found" }, { status: 404 });
     }
 
+    if (unit.building.ownerId !== tenantOwnerId) {
+      return NextResponse.json(
+        { error: "Forbidden: Selected unit does not belong to your Owner workspace" },
+        { status: 403 },
+      );
+    }
+
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const [categories, recentOpen] = await Promise.all([
       prisma.category.findMany({
+        where: {
+          OR: [{ organizationId: null }, { organization: { ownerId: tenantOwnerId } }],
+        },
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       }),
@@ -239,12 +269,18 @@ export async function POST(req: Request) {
       select: complaintListSelect,
     });
 
-    const staffUsers = await prisma.user.findMany({
-      where: { role: { in: ["MANAGER", "OWNER"] } },
+    // Notify ONLY the Owner of this building and Managers belonging to this Owner.
+    const tenantStaff = await prisma.user.findMany({
+      where: {
+        OR: [
+          { id: tenantOwnerId, role: "OWNER" },
+          { role: "MANAGER", ownerId: tenantOwnerId },
+        ],
+      },
       select: { id: true },
     });
 
-    const recipients = staffUsers.filter((s) => s.id !== user.id);
+    const recipients = tenantStaff.filter((s) => s.id !== user.id);
     if (recipients.length > 0) {
       await prisma.notification.createMany({
         data: recipients.map((r) => ({

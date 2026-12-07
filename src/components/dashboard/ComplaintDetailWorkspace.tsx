@@ -439,7 +439,7 @@ export default function ComplaintDetailWorkspace({
       </section>
 
       {/* 2-Column Main Workspace */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
         {/* Left 2/3 Column */}
         <div className="space-y-5 lg:col-span-2">
           {/* 1. Conditional Duplicate Warning Banner */}

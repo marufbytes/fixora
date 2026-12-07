@@ -1,22 +1,10 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES, type SessionUser } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES, type SessionUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
-async function canAccessBuilding(user: SessionUser, building: { ownerId: string; organizationId: string | null }) {
-  if (user.role === "OWNER") {
-    return building.ownerId === user.id;
-  }
-  if (user.role === "MANAGER") {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { organizationId: true },
-    });
-    if (dbUser?.organizationId && building.organizationId) {
-      return dbUser.organizationId === building.organizationId;
-    }
-    return true;
-  }
-  return false;
+function canAccessBuilding(user: SessionUser, building: { ownerId: string }): boolean {
+  const tenantOwnerId = getTenantOwnerId(user);
+  return Boolean(tenantOwnerId && building.ownerId === tenantOwnerId);
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -54,7 +42,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Building not found" }, { status: 404 });
   }
 
-  if (STAFF_ROLES.includes(user.role) && !(await canAccessBuilding(user, building))) {
+  if (!canAccessBuilding(user, building)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -70,6 +58,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const tenantOwnerId = getTenantOwnerId(user);
   const { id } = await params;
   const existing = await prisma.building.findUnique({
     where: { id },
@@ -78,7 +67,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!existing) {
     return NextResponse.json({ error: "Building not found" }, { status: 404 });
   }
-  if (!(await canAccessBuilding(user, existing))) {
+  if (!canAccessBuilding(user, existing)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -97,6 +86,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
     if (!name || !address) {
       return NextResponse.json({ error: "Building name and address are required" }, { status: 400 });
+    }
+
+    if (organizationId) {
+      const org = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { id: true, ownerId: true },
+      });
+      if (!org || org.ownerId !== tenantOwnerId) {
+        return NextResponse.json({ error: "Forbidden: Organization does not belong to your workspace" }, { status: 403 });
+      }
     }
 
     const building = await prisma.building.update({
@@ -143,7 +142,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!existing) {
     return NextResponse.json({ error: "Building not found" }, { status: 404 });
   }
-  if (!(await canAccessBuilding(user, existing))) {
+  if (!canAccessBuilding(user, existing)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

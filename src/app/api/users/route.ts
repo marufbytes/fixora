@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { getSessionUser, isRole, STAFF_ROLES } from "@/lib/rbac";
-import { listUsers } from "@/lib/user-queries";
+import { getSessionUser, getTenantOwnerId, isRole, STAFF_ROLES } from "@/lib/rbac";
+import { listOtherUsersReadOnly, listTenantUsers } from "@/lib/user-queries";
+import { validatePassword } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: Request) {
@@ -9,12 +10,28 @@ export async function GET(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!STAFF_ROLES.includes(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const roleParam = new URL(req.url).searchParams.get("role");
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden: You are not assigned to an Owner workspace" }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const roleParam = searchParams.get("role");
+  const scopeParam = searchParams.get("scope");
+
   if (roleParam && !isRole(roleParam)) {
     return NextResponse.json({ error: "Invalid role filter" }, { status: 400 });
   }
 
-  const users = await listUsers(roleParam && isRole(roleParam) ? roleParam : undefined);
+  if (scopeParam === "other") {
+    if (user.role !== "OWNER") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    const otherUsers = await listOtherUsersReadOnly(user.id);
+    return NextResponse.json({ otherUsers });
+  }
+
+  const users = await listTenantUsers(user, roleParam && isRole(roleParam) ? roleParam : undefined);
   return NextResponse.json({ users });
 }
 
@@ -22,6 +39,11 @@ export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!STAFF_ROLES.includes(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden: You are not assigned to an Owner workspace" }, { status: 403 });
+  }
 
   try {
     const body = await req.json();
@@ -37,24 +59,41 @@ export async function POST(req: Request) {
     if (!name || !email || !password) {
       return NextResponse.json({ error: "Name, email, and password are required" }, { status: 400 });
     }
-    if (password.length < 8) {
-      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+
+    const pwCheck = validatePassword(password);
+    if (!pwCheck.valid) {
+      return NextResponse.json({ error: pwCheck.error }, { status: 400 });
     }
+
     if (!isRole(role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 });
-    if (user.role === "MANAGER" && role === "OWNER") {
-      return NextResponse.json({ error: "Managers cannot create Owner accounts" }, { status: 403 });
+    if (role === "OWNER") {
+      return NextResponse.json(
+        { error: "Owner accounts must register independently and cannot be added under another Owner" },
+        { status: 403 },
+      );
     }
 
     const duplicate = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (duplicate) return NextResponse.json({ error: "Email already exists" }, { status: 400 });
 
     if (organizationId) {
-      const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true } });
-      if (!org) return NextResponse.json({ error: "Organization not found" }, { status: 400 });
+      const org = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { id: true, ownerId: true },
+      });
+      if (!org || org.ownerId !== tenantOwnerId) {
+        return NextResponse.json({ error: "Forbidden: Organization does not belong to your workspace" }, { status: 403 });
+      }
     }
+
     if (unitId) {
-      const unit = await prisma.unit.findUnique({ where: { id: unitId }, select: { id: true } });
-      if (!unit) return NextResponse.json({ error: "Unit not found" }, { status: 400 });
+      const unit = await prisma.unit.findUnique({
+        where: { id: unitId },
+        select: { id: true, building: { select: { ownerId: true } } },
+      });
+      if (!unit || unit.building.ownerId !== tenantOwnerId) {
+        return NextResponse.json({ error: "Forbidden: Unit does not belong to your workspace" }, { status: 403 });
+      }
     }
 
     const created = await prisma.user.create({
@@ -64,10 +103,11 @@ export async function POST(req: Request) {
         password: await bcrypt.hash(password, 10),
         phone,
         role,
+        ownerId: tenantOwnerId,
         organizationId,
         unitId,
       },
-      select: { id: true, name: true, email: true, role: true },
+      select: { id: true, name: true, email: true, role: true, ownerId: true },
     });
 
     return NextResponse.json({ user: created }, { status: 201 });

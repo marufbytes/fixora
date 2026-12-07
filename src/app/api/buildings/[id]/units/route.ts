@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,6 +11,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const { id: buildingId } = await params;
   const building = await prisma.building.findUnique({
     where: { id: buildingId },
@@ -19,7 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!building) {
     return NextResponse.json({ error: "Building not found" }, { status: 404 });
   }
-  if (user.role === "OWNER" && building.ownerId !== user.id) {
+  if (building.ownerId !== tenantOwnerId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

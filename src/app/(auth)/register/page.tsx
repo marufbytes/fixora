@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PASSWORD_POLICY_MESSAGE, validatePassword } from "@/lib/validation";
 
 const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200";
@@ -11,14 +12,22 @@ export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "RESIDENT" });
   const [error, setError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setPasswordError("");
+
+    const pwCheck = validatePassword(form.password);
+    if (!pwCheck.valid) {
+      setPasswordError(pwCheck.error ?? PASSWORD_POLICY_MESSAGE);
+      return;
+    }
+
     setLoading(true);
 
-    // Send form data to our Register API
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -33,7 +42,6 @@ export default function RegisterPage() {
       return;
     }
 
-    // Redirect to login page after successful registration
     router.push("/login");
   };
 
@@ -52,32 +60,73 @@ export default function RegisterPage() {
 
       <div className="space-y-1.5">
         <label htmlFor="name" className="block text-sm font-medium text-slate-700">Full name</label>
-        <input id="name" type="text" required autoComplete="name" className={inputClass}
-          onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input
+          id="name"
+          type="text"
+          required
+          autoComplete="name"
+          value={form.name}
+          className={inputClass}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+        />
       </div>
 
       <div className="space-y-1.5">
         <label htmlFor="email" className="block text-sm font-medium text-slate-700">Email</label>
-        <input id="email" type="email" required autoComplete="email" className={inputClass}
-          onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <input
+          id="email"
+          type="email"
+          required
+          autoComplete="email"
+          value={form.email}
+          className={inputClass}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+        />
       </div>
 
       <div className="space-y-1.5">
         <label htmlFor="password" className="block text-sm font-medium text-slate-700">Password</label>
-        <input id="password" type="password" required autoComplete="new-password" className={inputClass}
-          onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <input
+          id="password"
+          type="password"
+          required
+          minLength={6}
+          autoComplete="new-password"
+          value={form.password}
+          placeholder="Min. 6 chars & 1 uppercase letter"
+          className={`${inputClass} ${passwordError ? "border-red-400 focus:border-red-500 focus:ring-red-200" : ""}`}
+          onChange={(e) => {
+            setForm({ ...form, password: e.target.value });
+            if (passwordError) setPasswordError("");
+          }}
+        />
+        {passwordError ? (
+          <p role="alert" className="text-xs font-medium text-red-600">
+            {passwordError}
+          </p>
+        ) : (
+          <p className="text-xs text-slate-500">{PASSWORD_POLICY_MESSAGE}</p>
+        )}
       </div>
 
-      {/* Role selector for testing all 4 user types */}
       <div className="space-y-1.5">
         <label htmlFor="role" className="block text-sm font-medium text-slate-700">Role</label>
-        <select id="role" className={inputClass} value={form.role}
-          onChange={(e) => setForm({ ...form, role: e.target.value })}>
+        <select
+          id="role"
+          className={inputClass}
+          value={form.role}
+          onChange={(e) => setForm({ ...form, role: e.target.value })}
+        >
           <option value="RESIDENT">Resident</option>
           <option value="MANAGER">Manager / Admin</option>
           <option value="TECHNICIAN">Technician</option>
           <option value="OWNER">Organization Owner</option>
         </select>
+        {form.role !== "OWNER" && (
+          <p className="text-xs text-slate-500">
+            After signing in, you can search for your building Owner and send a join request.
+          </p>
+        )}
       </div>
 
       <button

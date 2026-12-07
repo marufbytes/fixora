@@ -13,10 +13,15 @@ import {
   Plus,
   ShieldCheck,
   Siren,
+  UserPlus,
   Users,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import FindOwnerPanel, {
+  type DirectoryOwnerItem,
+  type MyJoinRequestItem,
+} from "@/components/dashboard/FindOwnerPanel";
 import StatCard from "@/components/ui/StatCard";
 import {
   PriorityBadge,
@@ -32,6 +37,8 @@ import {
   COMPLAINT_SUBMITTERS,
   ROLE_LABELS,
   complaintScope,
+  getTenantOwnerId,
+  isUnassignedUser,
   requireRole,
   type Role,
 } from "@/lib/rbac";
@@ -76,11 +83,88 @@ const ROLE_SUBTITLES: Record<Role, string> = {
 
 export default async function DashboardPage() {
   const user = await requireRole();
+
+  // Unassigned RESIDENT / MANAGER / TECHNICIAN: render "Find & Join an Owner" onboarding view
+  if (isUnassignedUser(user)) {
+    const [ownerRows, requestRows] = await Promise.all([
+      prisma.user.findMany({
+        where: { role: "OWNER" },
+        orderBy: { name: "asc" },
+        take: 50,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          ownedOrganizations: {
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, address: true },
+          },
+          buildings: {
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, address: true },
+          },
+        },
+      }),
+      prisma.joinRequest.findMany({
+        where: { requesterId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+        select: {
+          id: true,
+          ownerId: true,
+          requestedRole: true,
+          message: true,
+          status: true,
+          createdAt: true,
+          owner: {
+            select: {
+              name: true,
+              email: true,
+              ownedOrganizations: { take: 1, select: { name: true } },
+            },
+          },
+          building: { select: { name: true } },
+        },
+      }),
+    ]);
+
+    const owners: DirectoryOwnerItem[] = ownerRows.map((o) => ({
+      id: o.id,
+      name: o.name,
+      email: o.email,
+      organizations: o.ownedOrganizations,
+      buildings: o.buildings,
+    }));
+
+    const myRequests: MyJoinRequestItem[] = requestRows.map((r) => ({
+      id: r.id,
+      ownerId: r.ownerId,
+      ownerName: r.owner.name,
+      ownerEmail: r.owner.email,
+      organizationName: r.owner.ownedOrganizations[0]?.name ?? null,
+      buildingName: r.building?.name ?? null,
+      requestedRole: r.requestedRole,
+      message: r.message,
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+    }));
+
+    return (
+      <FindOwnerPanel
+        viewerName={user.name}
+        viewerRole={user.role}
+        owners={owners}
+        myRequests={myRequests}
+      />
+    );
+  }
+
+  const tenantOwnerId = getTenantOwnerId(user)!;
   const where = complaintScope(user);
   const firstName = user.name.split(" ")[0] || user.name;
   const canCreate = COMPLAINT_SUBMITTERS.includes(user.role);
 
-  const [grouped, recent, urgentActive, awaitingConfirm, ownerCounts] = await Promise.all([
+  const [grouped, recent, urgentActive, awaitingConfirm, ownerCounts, pendingJoinCount] = await Promise.all([
     prisma.complaint.groupBy({
       by: ["status"],
       where,
@@ -104,7 +188,7 @@ export default async function DashboardPage() {
     }),
     user.role === "RESIDENT"
       ? prisma.complaint.findMany({
-          where: { residentId: user.id, status: "COMPLETED" },
+          where: { ...where, status: "COMPLETED" },
           orderBy: { updatedAt: "desc" },
           take: 4,
           select: dashboardComplaintSelect,
@@ -112,12 +196,15 @@ export default async function DashboardPage() {
       : Promise.resolve([]),
     user.role === "OWNER"
       ? Promise.all([
-          prisma.organization.count({ where: { ownerId: user.id } }),
-          prisma.building.count({ where: { ownerId: user.id } }),
-          prisma.unit.count({ where: { building: { ownerId: user.id } } }),
-          prisma.user.count(),
+          prisma.organization.count({ where: { ownerId: tenantOwnerId } }),
+          prisma.building.count({ where: { ownerId: tenantOwnerId } }),
+          prisma.unit.count({ where: { building: { ownerId: tenantOwnerId } } }),
+          prisma.user.count({ where: { ownerId: tenantOwnerId } }),
         ])
       : Promise.resolve(null),
+    user.role === "OWNER"
+      ? prisma.joinRequest.count({ where: { ownerId: user.id, status: "PENDING" } })
+      : Promise.resolve(0),
   ]);
 
   const counts: Record<ComplaintStatus, number> = {
@@ -322,9 +409,27 @@ export default async function DashboardPage() {
               <Users className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-xs text-slate-500">Total Users</p>
+              <p className="text-xs text-slate-500">My Team &amp; Residents</p>
               <p className="text-sm font-semibold text-slate-900">{ownerCounts[3]}</p>
             </div>
+          </Link>
+        </section>
+      )}
+
+      {user.role === "OWNER" && pendingJoinCount > 0 && (
+        <section className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5 text-xs text-amber-900">
+            <UserPlus className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              <strong>{pendingJoinCount}</strong> pending workspace join{" "}
+              {pendingJoinCount === 1 ? "request" : "requests"} awaiting your approval.
+            </span>
+          </div>
+          <Link
+            href="/dashboard/users"
+            className="inline-flex shrink-0 items-center justify-center rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+          >
+            Review Requests →
           </Link>
         </section>
       )}

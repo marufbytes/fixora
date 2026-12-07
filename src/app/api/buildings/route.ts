@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
@@ -8,21 +8,13 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let where: Record<string, unknown> = {};
-  if (user.role === "OWNER") {
-    where = { ownerId: user.id };
-  } else if (user.role === "MANAGER") {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { organizationId: true },
-    });
-    if (dbUser?.organizationId) {
-      where = { organizationId: dbUser.organizationId };
-    }
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ buildings: [] });
   }
 
   const buildings = await prisma.building.findMany({
-    where,
+    where: { ownerId: tenantOwnerId },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
@@ -49,6 +41,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden: You are not assigned to an Owner workspace" }, { status: 403 });
+  }
+
   try {
     const body = await req.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -64,8 +61,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Building name and address are required" }, { status: 400 });
     }
 
-    let ownerId = user.id;
-
     if (organizationId) {
       const org = await prisma.organization.findUnique({
         where: { id: organizationId },
@@ -74,18 +69,16 @@ export async function POST(req: Request) {
       if (!org) {
         return NextResponse.json({ error: "Selected organization not found" }, { status: 404 });
       }
-      if (user.role === "OWNER" && org.ownerId !== user.id) {
-        return NextResponse.json({ error: "Forbidden: You do not own this organization" }, { status: 403 });
+      if (org.ownerId !== tenantOwnerId) {
+        return NextResponse.json({ error: "Forbidden: Organization does not belong to your workspace" }, { status: 403 });
       }
-      ownerId = org.ownerId;
     } else if (user.role === "MANAGER") {
       const dbUser = await prisma.user.findUnique({
         where: { id: user.id },
         select: { organizationId: true, organization: { select: { ownerId: true } } },
       });
-      if (dbUser?.organizationId && dbUser.organization) {
+      if (dbUser?.organizationId && dbUser.organization?.ownerId === tenantOwnerId) {
         organizationId = dbUser.organizationId;
-        ownerId = dbUser.organization.ownerId;
       }
     }
 
@@ -95,7 +88,7 @@ export async function POST(req: Request) {
         address,
         totalFloors,
         organizationId,
-        ownerId,
+        ownerId: tenantOwnerId,
       },
       select: {
         id: true,

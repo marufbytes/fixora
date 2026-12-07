@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import UnitManager, { type BuildingSummary, type UnitItem } from "@/components/dashboard/UnitManager";
-import { STAFF_ROLES, requireRole } from "@/lib/rbac";
+import { STAFF_ROLES, getTenantOwnerId, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Building Details" };
 
 export default async function BuildingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireRole(STAFF_ROLES);
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) redirect("/dashboard");
+
   const { id } = await params;
 
   const row = await prisma.building.findUnique({
@@ -32,7 +35,7 @@ export default async function BuildingDetailPage({ params }: { params: Promise<{
   });
 
   if (!row) notFound();
-  if (user.role === "OWNER" && row.ownerId !== user.id) redirect("/dashboard/buildings");
+  if (row.ownerId !== tenantOwnerId) redirect("/dashboard/buildings");
 
   const building: BuildingSummary = {
     id: row.id,

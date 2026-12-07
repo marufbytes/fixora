@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +19,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!existing) {
     return NextResponse.json({ error: "Unit not found" }, { status: 404 });
   }
-  if (user.role === "OWNER" && existing.building.ownerId !== user.id) {
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId || existing.building.ownerId !== tenantOwnerId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -79,7 +80,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!existing) {
     return NextResponse.json({ error: "Unit not found" }, { status: 404 });
   }
-  if (user.role === "OWNER" && existing.building.ownerId !== user.id) {
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId || existing.building.ownerId !== tenantOwnerId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import ComplaintList, {
   type CategoryFilterOption,
   type ComplaintListItem,
 } from "@/components/dashboard/ComplaintList";
-import { COMPLAINT_SUBMITTERS, complaintScope, requireRole } from "@/lib/rbac";
+import { COMPLAINT_SUBMITTERS, complaintScope, getTenantOwnerId, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Complaints" };
 
 export default async function ComplaintsPage() {
   const user = await requireRole();
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    redirect("/dashboard");
+  }
 
   const [rows, categoryRows] = await Promise.all([
     prisma.complaint.findMany({
@@ -32,6 +37,9 @@ export default async function ComplaintsPage() {
       },
     }),
     prisma.category.findMany({
+      where: {
+        OR: [{ organizationId: null }, { organization: { ownerId: tenantOwnerId } }],
+      },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

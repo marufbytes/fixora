@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES } from "@/lib/rbac";
+import { canAccessTicket } from "@/app/api/complaints/[id]/route";
+import { getSessionUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { formatTicketId } from "@/components/ui/Badges";
 
@@ -17,6 +18,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       title: true,
       residentId: true,
       technicianId: true,
+      unit: { select: { building: { select: { ownerId: true } } } },
     },
   });
 
@@ -24,14 +26,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Complaint not found" }, { status: 404 });
   }
 
-  const hasAccess =
-    STAFF_ROLES.includes(user.role) ||
-    (user.role === "RESIDENT" && complaint.residentId === user.id) ||
-    (user.role === "TECHNICIAN" && complaint.technicianId === user.id);
-
-  if (!hasAccess) {
+  if (!canAccessTicket(user, complaint)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  const ticketOwnerId = complaint.unit.building.ownerId;
 
   try {
     const body = await req.json();
@@ -54,8 +53,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       },
     });
 
-    const staffUsers = await prisma.user.findMany({
-      where: { role: { in: ["MANAGER", "OWNER"] } },
+    const tenantStaff = await prisma.user.findMany({
+      where: {
+        OR: [
+          { id: ticketOwnerId, role: "OWNER" },
+          { role: "MANAGER", ownerId: ticketOwnerId },
+        ],
+      },
       select: { id: true },
     });
 
@@ -64,7 +68,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (complaint.technicianId && complaint.technicianId !== user.id) {
       recipients.add(complaint.technicianId);
     }
-    for (const s of staffUsers) {
+    for (const s of tenantStaff) {
       if (s.id !== user.id) recipients.add(s.id);
     }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { getSessionUser } from "@/lib/rbac";
+import { validatePassword } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 
 export const profileSelect = {
@@ -79,9 +80,10 @@ export async function PATCH(req: Request) {
         );
       }
 
-      if (newPassword.length < 6) {
+      const pwCheck = validatePassword(newPassword);
+      if (!pwCheck.valid) {
         return NextResponse.json(
-          { error: "New password must be at least 6 characters" },
+          { error: pwCheck.error },
           { status: 400 },
         );
       }

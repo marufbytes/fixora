@@ -1,36 +1,24 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import BuildingManager, {
   type BuildingItem,
   type BuildingOrganizationOption,
 } from "@/components/dashboard/BuildingManager";
-import { STAFF_ROLES, requireRole } from "@/lib/rbac";
+import { STAFF_ROLES, getTenantOwnerId, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Buildings" };
 
 export default async function BuildingsPage() {
   const user = await requireRole(STAFF_ROLES);
-
-  let buildingWhere: Record<string, unknown> = {};
-  let orgWhere: Record<string, unknown> = {};
-
-  if (user.role === "OWNER") {
-    buildingWhere = { ownerId: user.id };
-    orgWhere = { ownerId: user.id };
-  } else {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { organizationId: true },
-    });
-    if (dbUser?.organizationId) {
-      buildingWhere = { organizationId: dbUser.organizationId };
-      orgWhere = { id: dbUser.organizationId };
-    }
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    redirect("/dashboard");
   }
 
   const [buildingRows, orgRows] = await Promise.all([
     prisma.building.findMany({
-      where: buildingWhere,
+      where: { ownerId: tenantOwnerId },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -54,7 +42,7 @@ export default async function BuildingsPage() {
       },
     }),
     prisma.organization.findMany({
-      where: orgWhere,
+      where: { ownerId: tenantOwnerId },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

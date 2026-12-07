@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -7,9 +7,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!STAFF_ROLES.includes(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
   const { id } = await params;
-  const existing = await prisma.category.findUnique({ where: { id }, select: { id: true, organizationId: true } });
+  const existing = await prisma.category.findUnique({
+    where: { id },
+    select: { id: true, organizationId: true, organization: { select: { ownerId: true } } },
+  });
   if (!existing) return NextResponse.json({ error: "Category not found" }, { status: 404 });
+
+  if (existing.organization && existing.organization.ownerId !== tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   try {
     const body = await req.json();
@@ -28,8 +38,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (organizationId) {
       const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { ownerId: true } });
       if (!org) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
-      if (user.role === "OWNER" && org.ownerId !== user.id) {
-        return NextResponse.json({ error: "Forbidden: You do not own this organization" }, { status: 403 });
+      if (org.ownerId !== tenantOwnerId) {
+        return NextResponse.json({ error: "Forbidden: Organization does not belong to your workspace" }, { status: 403 });
       }
     }
 
@@ -67,12 +77,21 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!STAFF_ROLES.includes(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
   const { id } = await params;
-  const existing = await prisma.category.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.category.findUnique({
+    where: { id },
+    select: { id: true, organization: { select: { ownerId: true } } },
+  });
   if (!existing) return NextResponse.json({ error: "Category not found" }, { status: 404 });
 
+  if (existing.organization && existing.organization.ownerId !== tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
-    // Linked complaints keep existing; their categoryId is set to null by the schema.
     await prisma.category.delete({ where: { id } });
     return NextResponse.json({ message: "Category deleted" });
   } catch {

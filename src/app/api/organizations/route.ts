@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, OWNER_ONLY, STAFF_ROLES } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, OWNER_ONLY, STAFF_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 interface OrganizationRow {
@@ -21,22 +21,13 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  let where: Record<string, unknown> = {};
-  if (user.role === "OWNER") {
-    where = { ownerId: user.id };
-  } else {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { organizationId: true },
-    });
-    if (!dbUser?.organizationId) {
-      return NextResponse.json({ organizations: [] });
-    }
-    where = { id: dbUser.organizationId };
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ organizations: [] });
   }
 
   const organizations: OrganizationRow[] = await prisma.organization.findMany({
-    where,
+    where: { ownerId: tenantOwnerId },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

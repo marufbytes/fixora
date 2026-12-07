@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, STAFF_ROLES } from "@/lib/rbac";
+import { getSessionUser, getTenantOwnerId, STAFF_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 const DEFAULT_CATEGORIES = [
@@ -27,7 +27,15 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ categories: [] });
+  }
+
   const categories = await prisma.category.findMany({
+    where: {
+      OR: [{ organizationId: null }, { organization: { ownerId: tenantOwnerId } }],
+    },
     orderBy: { name: "asc" },
     select: categorySelect,
   });
@@ -39,23 +47,29 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!STAFF_ROLES.includes(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  const tenantOwnerId = getTenantOwnerId(user);
+  if (!tenantOwnerId) {
+    return NextResponse.json({ error: "Forbidden: You are not assigned to an Owner workspace" }, { status: 403 });
+  }
+
   try {
     const body = await req.json();
-    const organizationId =
+    let organizationId =
       typeof body?.organizationId === "string" && body.organizationId.trim() ? body.organizationId.trim() : null;
 
     if (organizationId) {
       const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { ownerId: true } });
       if (!org) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
-      if (user.role === "OWNER" && org.ownerId !== user.id) {
-        return NextResponse.json({ error: "Forbidden: You do not own this organization" }, { status: 403 });
+      if (org.ownerId !== tenantOwnerId) {
+        return NextResponse.json({ error: "Forbidden: Organization does not belong to your workspace" }, { status: 403 });
       }
-      if (user.role === "MANAGER") {
-        const me = await prisma.user.findUnique({ where: { id: user.id }, select: { organizationId: true } });
-        if (me?.organizationId !== organizationId) {
-          return NextResponse.json({ error: "Forbidden: Not your organization" }, { status: 403 });
-        }
-      }
+    } else {
+      const firstOrg = await prisma.organization.findFirst({
+        where: { ownerId: tenantOwnerId },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      organizationId = firstOrg?.id ?? null;
     }
 
     const existing = await prisma.category.findMany({ where: { organizationId }, select: { name: true } });
