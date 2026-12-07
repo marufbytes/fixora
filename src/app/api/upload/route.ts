@@ -34,21 +34,27 @@ export async function POST(req: Request) {
       );
     }
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    const missingEnvVars = [
+      ["CLOUDINARY_CLOUD_NAME", process.env.CLOUDINARY_CLOUD_NAME],
+      ["CLOUDINARY_API_KEY", process.env.CLOUDINARY_API_KEY],
+      ["CLOUDINARY_API_SECRET", process.env.CLOUDINARY_API_SECRET],
+    ]
+      .filter(([, value]) => !value?.trim())
+      .map(([name]) => name);
 
-    if (!cloudName || !apiKey || !apiSecret) {
+    if (missingEnvVars.length > 0) {
       return NextResponse.json(
-        { error: "Image storage is not configured" },
+        {
+          error: `Image storage is not configured. Missing environment variable(s): ${missingEnvVars.join(", ")}`,
+        },
         { status: 500 },
       );
     }
 
     cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret,
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
       secure: true,
     });
 
@@ -58,7 +64,8 @@ export async function POST(req: Request) {
       cloudinary.uploader
         .upload_stream({ folder: "fixora", resource_type: "image" }, (error, uploaded) => {
           if (error || !uploaded) {
-            reject(error ?? new Error("Cloudinary upload failed"));
+            // Cloudinary errors are plain objects with a message, so wrap them in a real Error.
+            reject(new Error(error?.message ?? "Cloudinary upload failed"));
             return;
           }
           resolve(uploaded);
@@ -73,7 +80,13 @@ export async function POST(req: Request) {
       },
       { status: 201 },
     );
-  } catch {
-    return NextResponse.json({ error: "Failed to upload image" }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "Failed to upload image",
+        details: err instanceof Error ? err.message : "Unknown error",
+      },
+      { status: 500 },
+    );
   }
 }
