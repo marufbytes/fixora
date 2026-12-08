@@ -4,6 +4,7 @@ import ComplaintList, {
   type CategoryFilterOption,
   type ComplaintListItem,
 } from "@/components/dashboard/ComplaintList";
+import { listCategoriesForOwners } from "@/lib/categories";
 import {
   COMPLAINT_SUBMITTERS,
   complaintScope,
@@ -47,16 +48,7 @@ export default async function ComplaintsPage() {
         _count: { select: { comments: true } },
       },
     }),
-    prisma.category.findMany({
-      where: {
-        OR: [
-          { organizationId: null },
-          { organization: { ownerId: { in: ownerIdsForCategories } } },
-        ],
-      },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    listCategoriesForOwners(ownerIdsForCategories),
   ]);
 
   const complaints: ComplaintListItem[] = rows.map((r) => ({

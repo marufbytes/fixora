@@ -7,6 +7,7 @@ import ComplaintDetailWorkspace, {
   type WorkspaceComplaint,
   type WorkspaceDuplicateSummary,
 } from "@/components/dashboard/ComplaintDetailWorkspace";
+import { listCategoriesForOwners } from "@/lib/categories";
 import { STAFF_ROLES, hasAssignedWorkspace, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
@@ -67,13 +68,7 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
         })
       : Promise.resolve([]),
     isStaff
-      ? prisma.category.findMany({
-          where: {
-            OR: [{ organizationId: null }, { organization: { ownerId: ticketOwnerId } }],
-          },
-          orderBy: { name: "asc" },
-          select: { id: true, name: true },
-        })
+      ? listCategoriesForOwners([ticketOwnerId])
       : Promise.resolve([]),
   ]);
 

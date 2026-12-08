@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { analyzeComplaint, type TriagePriority } from "@/lib/ai";
+import { listCategoriesForOwners } from "@/lib/categories";
 import {
   COMPLAINT_SUBMITTERS,
   complaintScope,
@@ -181,13 +182,7 @@ export async function POST(req: Request) {
 
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const [categories, recentOpen] = await Promise.all([
-      prisma.category.findMany({
-        where: {
-          OR: [{ organizationId: null }, { organization: { ownerId: tenantOwnerId } }],
-        },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true },
-      }),
+      listCategoriesForOwners([tenantOwnerId]),
       prisma.complaint.findMany({
         where: {
           unit: { buildingId: unit.buildingId },

@@ -10,8 +10,30 @@ export const profileSelect = {
   email: true,
   phone: true,
   role: true,
+  ownerId: true,
   createdAt: true,
   organization: { select: { id: true, name: true } },
+  owner: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      ownedOrganizations: { orderBy: { createdAt: "asc" as const }, take: 1, select: { name: true } },
+    },
+  },
+  technicianOwners: {
+    orderBy: { createdAt: "asc" as const },
+    select: {
+      owner: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          ownedOrganizations: { orderBy: { createdAt: "asc" as const }, take: 1, select: { name: true } },
+        },
+      },
+    },
+  },
   unit: {
     select: {
       id: true,

@@ -1,17 +1,9 @@
 import { NextResponse } from "next/server";
+import { ensureGlobalCategories, GLOBAL_DEFAULT_CATEGORIES } from "@/lib/categories";
 import { getSessionUser, getTenantOwnerId, STAFF_ROLES } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
-const DEFAULT_CATEGORIES = [
-  "Plumbing",
-  "Electrical",
-  "HVAC / AC",
-  "Elevator",
-  "Carpentry",
-  "Cleaning",
-  "Security",
-  "General Maintenance",
-];
+const DEFAULT_CATEGORIES = GLOBAL_DEFAULT_CATEGORIES.map((c) => c.name);
 
 const categorySelect = {
   id: true,
@@ -31,6 +23,8 @@ export async function GET() {
   if (!tenantOwnerId) {
     return NextResponse.json({ categories: [] });
   }
+
+  await ensureGlobalCategories();
 
   const categories = await prisma.category.findMany({
     where: {

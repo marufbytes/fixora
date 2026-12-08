@@ -82,25 +82,79 @@ export async function POST(req: Request) {
       }
     }
 
-    const building = await prisma.building.create({
-      data: {
-        name,
-        address,
-        totalFloors,
-        organizationId,
-        ownerId: tenantOwnerId,
-      },
-      select: {
-        id: true,
-        name: true,
-        address: true,
-        totalFloors: true,
-        organizationId: true,
-        ownerId: true,
-        createdAt: true,
-        organization: { select: { id: true, name: true } },
-        _count: { select: { units: true, complaints: true } },
-      },
+    // Parse optional initial units array: [{ unitNumber, floor }]
+    const rawUnits = Array.isArray(body?.units) ? body.units : [];
+    const cleanUnits: { unitNumber: string; floor: string }[] = [];
+    const seenUnitNumbers = new Set<string>();
+
+    for (const item of rawUnits) {
+      if (!item || typeof item !== "object") continue;
+      const unitNumber =
+        typeof item.unitNumber === "string" || typeof item.unitNumber === "number"
+          ? String(item.unitNumber).trim()
+          : "";
+      const floor =
+        typeof item.floor === "string" || typeof item.floor === "number"
+          ? String(item.floor).trim()
+          : "";
+
+      // Skip completely empty rows
+      if (!unitNumber && !floor) continue;
+
+      if (!unitNumber || !floor) {
+        return NextResponse.json(
+          { error: "Each initial unit must include both Unit Number and Floor" },
+          { status: 400 },
+        );
+      }
+
+      const key = unitNumber.toLowerCase();
+      if (seenUnitNumbers.has(key)) {
+        return NextResponse.json(
+          { error: `Duplicate unit number "${unitNumber}" in initial units` },
+          { status: 400 },
+        );
+      }
+      seenUnitNumbers.add(key);
+      cleanUnits.push({ unitNumber, floor });
+    }
+
+    const building = await prisma.$transaction(async (tx) => {
+      const created = await tx.building.create({
+        data: {
+          name,
+          address,
+          totalFloors,
+          organizationId,
+          ownerId: tenantOwnerId,
+        },
+        select: { id: true },
+      });
+
+      if (cleanUnits.length > 0) {
+        await tx.unit.createMany({
+          data: cleanUnits.map((u) => ({
+            buildingId: created.id,
+            unitNumber: u.unitNumber,
+            floor: u.floor,
+          })),
+        });
+      }
+
+      return tx.building.findUniqueOrThrow({
+        where: { id: created.id },
+        select: {
+          id: true,
+          name: true,
+          address: true,
+          totalFloors: true,
+          organizationId: true,
+          ownerId: true,
+          createdAt: true,
+          organization: { select: { id: true, name: true } },
+          _count: { select: { units: true, complaints: true } },
+        },
+      });
     });
 
     return NextResponse.json({ building }, { status: 201 });

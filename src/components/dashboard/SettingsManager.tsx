@@ -9,6 +9,7 @@ import {
   KeyRound,
   Landmark,
   Loader2,
+  LogOut,
   Mail,
   Pencil,
   Phone,
@@ -20,6 +21,13 @@ import { formatDate } from "@/components/ui/Badges";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 import { PASSWORD_POLICY_MESSAGE, validatePassword } from "@/lib/validation";
 
+export interface LinkedWorkspaceInfo {
+  ownerId: string;
+  ownerName: string;
+  ownerEmail: string;
+  organizationName: string | null;
+}
+
 export interface UserProfileData {
   id: string;
   name: string;
@@ -29,6 +37,7 @@ export interface UserProfileData {
   createdAt: string;
   organizationName: string | null;
   unitSummary: string | null;
+  linkedWorkspaces: LinkedWorkspaceInfo[];
 }
 
 const inputClass =
@@ -60,6 +69,45 @@ export default function SettingsManager({ profile }: { profile: UserProfileData 
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
+
+  // Leave workspace state
+  const [leavingOwnerId, setLeavingOwnerId] = useState<string | null>(null);
+  const [leaveError, setLeaveError] = useState("");
+
+  async function handleLeaveWorkspace(ws: LinkedWorkspaceInfo) {
+    const confirmMsg =
+      profile.role === "TECHNICIAN"
+        ? `Leave ${ws.ownerName}'s maintenance team? You will be unlinked from this Owner's workspace.`
+        : `Leave ${ws.ownerName}'s workspace? Your flat/unit assignment will be cleared and you will return to the Find & Join Owner screen.`;
+
+    if (!window.confirm(confirmMsg)) return;
+
+    setLeaveError("");
+    setLeavingOwnerId(ws.ownerId);
+
+    try {
+      const res = await fetch("/api/users/leave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ownerId: ws.ownerId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLeaveError(data.error || "Failed to leave workspace");
+        setLeavingOwnerId(null);
+        return;
+      }
+
+      setLeavingOwnerId(null);
+      if (data.remainingWorkspaces === 0) {
+        router.push("/dashboard");
+      }
+      router.refresh();
+    } catch {
+      setLeaveError("Network error while leaving workspace.");
+      setLeavingOwnerId(null);
+    }
+  }
 
   function handleCancelEdit() {
     setName(profile.name);
@@ -329,8 +377,8 @@ export default function SettingsManager({ profile }: { profile: UserProfileData 
           </section>
         </div>
 
-        {/* Right Column: Security & Password */}
-        <div>
+        {/* Right Column: Security & Password + Workspace Membership */}
+        <div className="space-y-5">
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="border-b border-slate-100 pb-3">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
@@ -415,6 +463,67 @@ export default function SettingsManager({ profile }: { profile: UserProfileData 
               </div>
             </form>
           </section>
+
+          {profile.role !== "OWNER" && profile.linkedWorkspaces.length > 0 && (
+            <section className="rounded-xl border border-red-200/80 bg-white p-5 shadow-sm">
+              <div className="border-b border-slate-100 pb-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <LogOut className="h-4 w-4 text-red-600" />
+                  Workspace Membership
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {profile.role === "TECHNICIAN"
+                    ? "Manage the property Owners you currently collaborate with. Leaving an Owner unlinks you from their team without deleting your account."
+                    : "Leaving your current Owner workspace clears your flat assignment and returns your account to the Find & Join Owner screen."}
+                </p>
+              </div>
+
+              {leaveError && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
+                  {leaveError}
+                </p>
+              )}
+
+              <ul className="mt-3.5 divide-y divide-slate-100">
+                {profile.linkedWorkspaces.map((ws) => {
+                  const busy = leavingOwnerId === ws.ownerId;
+                  return (
+                    <li
+                      key={ws.ownerId}
+                      className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900">
+                          {ws.ownerName}
+                        </p>
+                        <p className="truncate text-xs text-slate-500">
+                          {ws.ownerEmail}
+                          {ws.organizationName ? ` · ${ws.organizationName}` : ""}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={Boolean(leavingOwnerId)}
+                        onClick={() => handleLeaveWorkspace(ws)}
+                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50"
+                      >
+                        {busy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <LogOut className="h-3.5 w-3.5" />
+                        )}
+                        Leave Workspace
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
     </>

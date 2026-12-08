@@ -35,6 +35,12 @@ export interface BuildingItem {
   openComplaintsCount: number;
 }
 
+interface InitialUnitDraft {
+  key: string;
+  unitNumber: string;
+  floor: string;
+}
+
 const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200";
 
@@ -52,6 +58,7 @@ export default function BuildingManager({
   const [address, setAddress] = useState("");
   const [totalFloors, setTotalFloors] = useState("1");
   const [organizationId, setOrganizationId] = useState("");
+  const [initialUnits, setInitialUnits] = useState<InitialUnitDraft[]>([]);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -65,8 +72,30 @@ export default function BuildingManager({
     setAddress("");
     setTotalFloors("1");
     setOrganizationId(organizations[0]?.id ?? "");
+    setInitialUnits([]);
     setError("");
     setModalOpen(true);
+  }
+
+  function addInitialUnitRow() {
+    setInitialUnits((prev) => [
+      ...prev,
+      {
+        key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        unitNumber: "",
+        floor: "1",
+      },
+    ]);
+  }
+
+  function updateInitialUnitRow(key: string, field: "unitNumber" | "floor", value: string) {
+    setInitialUnits((prev) =>
+      prev.map((u) => (u.key === key ? { ...u, [field]: value } : u)),
+    );
+  }
+
+  function removeInitialUnitRow(key: string) {
+    setInitialUnits((prev) => prev.filter((u) => u.key !== key));
   }
 
   function openEdit(b: BuildingItem) {
@@ -95,15 +124,23 @@ export default function BuildingManager({
       const url = editing ? `/api/buildings/${editing.id}` : "/api/buildings";
       const method = editing ? "PATCH" : "POST";
 
+      const payload: Record<string, unknown> = {
+        name,
+        address,
+        totalFloors: Number(totalFloors) || 1,
+        organizationId: organizationId || null,
+      };
+      if (!editing && initialUnits.length > 0) {
+        payload.units = initialUnits.map((u) => ({
+          unitNumber: u.unitNumber.trim(),
+          floor: u.floor.trim(),
+        }));
+      }
+
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          address,
-          totalFloors: Number(totalFloors) || 1,
-          organizationId: organizationId || null,
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
 
@@ -295,8 +332,8 @@ export default function BuildingManager({
       </section>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
+          <div className="my-auto w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h3 className="text-base font-semibold text-slate-900">
                 {editing ? "Edit Building" : "Add Building"}
@@ -384,6 +421,67 @@ export default function BuildingManager({
                   </select>
                 </div>
               </div>
+
+              {!editing && (
+                <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium text-slate-800">
+                        Initial Units <span className="text-xs font-normal text-slate-400">(Optional)</span>
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Quickly add flats now, or manage units anytime on the building page.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addInitialUnitRow}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-blue-700 shadow-sm hover:bg-blue-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add Unit
+                    </button>
+                  </div>
+
+                  {initialUnits.length > 0 && (
+                    <div className="max-h-48 space-y-2 overflow-y-auto pr-1 pt-1">
+                      {initialUnits.map((row, idx) => (
+                        <div key={row.key} className="flex items-center gap-2">
+                          <div className="flex-1">
+                            <input
+                              type="text"
+                              required
+                              aria-label={`Unit ${idx + 1} number`}
+                              value={row.unitNumber}
+                              onChange={(e) => updateInitialUnitRow(row.key, "unitNumber", e.target.value)}
+                              placeholder="Unit No. (e.g. 1A, 101)"
+                              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                            />
+                          </div>
+                          <div className="w-28">
+                            <input
+                              type="text"
+                              required
+                              aria-label={`Unit ${idx + 1} floor`}
+                              value={row.floor}
+                              onChange={(e) => updateInitialUnitRow(row.key, "floor", e.target.value)}
+                              placeholder="Floor (e.g. 1)"
+                              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeInitialUnitRow(row.key)}
+                            title="Remove unit row"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

@@ -4,11 +4,14 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Building2,
   CheckCircle2,
+  DoorOpen,
   GitCompare,
   Loader2,
   ShieldAlert,
   Sparkles,
+  Tags,
   UploadCloud,
   Wrench,
   X,
@@ -54,7 +57,18 @@ export default function NewComplaintForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const availableUnits = buildings.find((b) => b.id === buildingId)?.units ?? [];
+  const effectiveBuildingId =
+    buildings.length === 1 ? buildings[0].id : buildingId;
+  const availableUnits =
+    buildings.find((b) => b.id === effectiveBuildingId)?.units ?? [];
+  const effectiveUnitId =
+    availableUnits.length === 1 ? availableUnits[0].id : unitId;
+  const effectiveCategoryId =
+    categories.length === 1
+      ? categories[0].id
+      : categories.length === 0
+        ? "AUTO"
+        : categoryId;
 
   function handleBuildingChange(nextBuildingId: string) {
     setBuildingId(nextBuildingId);
@@ -103,7 +117,7 @@ export default function NewComplaintForm({
     e.preventDefault();
     setError("");
 
-    if (!unitId) {
+    if (!effectiveUnitId) {
       setError("Please select a building and unit.");
       return;
     }
@@ -116,8 +130,8 @@ export default function NewComplaintForm({
         body: JSON.stringify({
           title,
           description,
-          unitId,
-          categoryId: categoryId === "AUTO" ? null : categoryId,
+          unitId: effectiveUnitId,
+          categoryId: effectiveCategoryId === "AUTO" ? null : effectiveCategoryId,
           imageUrl,
           fileName,
         }),
@@ -161,41 +175,65 @@ export default function NewComplaintForm({
               <label htmlFor="c-building" className="block text-sm font-medium text-slate-700">
                 Building <span className="text-red-500">*</span>
               </label>
-              <select
-                id="c-building"
-                required
-                value={buildingId}
-                onChange={(e) => handleBuildingChange(e.target.value)}
-                className={`${fieldClass} h-10`}
-              >
-                <option value="">Select building</option>
-                {buildings.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+              {buildings.length === 1 ? (
+                <div
+                  id="c-building"
+                  className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-800"
+                >
+                  <Building2 className="h-4 w-4 shrink-0 text-blue-600" />
+                  <span className="truncate">{buildings[0].name}</span>
+                </div>
+              ) : (
+                <select
+                  id="c-building"
+                  required
+                  value={effectiveBuildingId}
+                  onChange={(e) => handleBuildingChange(e.target.value)}
+                  className={`${fieldClass} h-10`}
+                >
+                  <option value="">Select building</option>
+                  {buildings.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="c-unit" className="block text-sm font-medium text-slate-700">
                 Unit <span className="text-red-500">*</span>
               </label>
-              <select
-                id="c-unit"
-                required
-                disabled={!buildingId}
-                value={unitId}
-                onChange={(e) => setUnitId(e.target.value)}
-                className={`${fieldClass} h-10 disabled:bg-slate-50`}
-              >
-                <option value="">{buildingId ? "Select unit" : "Choose building first"}</option>
-                {availableUnits.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    Unit {u.unitNumber} (Floor {u.floor})
+              {availableUnits.length === 1 ? (
+                <div
+                  id="c-unit"
+                  className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-800"
+                >
+                  <DoorOpen className="h-4 w-4 shrink-0 text-violet-600" />
+                  <span className="truncate">
+                    Unit {availableUnits[0].unitNumber} (Floor {availableUnits[0].floor})
+                  </span>
+                </div>
+              ) : (
+                <select
+                  id="c-unit"
+                  required
+                  disabled={!effectiveBuildingId}
+                  value={effectiveUnitId}
+                  onChange={(e) => setUnitId(e.target.value)}
+                  className={`${fieldClass} h-10 disabled:bg-slate-50`}
+                >
+                  <option value="">
+                    {effectiveBuildingId ? "Select unit" : "Choose building first"}
                   </option>
-                ))}
-              </select>
+                  {availableUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Unit {u.unitNumber} (Floor {u.floor})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
@@ -219,19 +257,38 @@ export default function NewComplaintForm({
               <label htmlFor="c-category" className="block text-sm font-medium text-slate-700">
                 Category
               </label>
-              <select
-                id="c-category"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className={`${fieldClass} h-10`}
-              >
-                <option value="AUTO">✨ Auto-detect with AI</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+              {categories.length <= 1 ? (
+                <div
+                  id="c-category"
+                  className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-800"
+                >
+                  {categories.length === 1 ? (
+                    <>
+                      <Tags className="h-4 w-4 shrink-0 text-blue-600" />
+                      <span className="truncate">{categories[0].name}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 shrink-0 text-blue-600" />
+                      <span className="truncate">Auto-detect with AI</span>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <select
+                  id="c-category"
+                  value={effectiveCategoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className={`${fieldClass} h-10`}
+                >
+                  <option value="AUTO">✨ Auto-detect with AI</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 

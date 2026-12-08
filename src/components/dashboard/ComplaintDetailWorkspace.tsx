@@ -415,27 +415,55 @@ export default function ComplaintDetailWorkspace({
         )}
       </header>
 
-      {/* Progress Step Bar */}
-      <section className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-        <ol className="grid grid-cols-5 gap-2">
-          {STATUS_ORDER.map((step, index) => {
-            const done = index <= currentStep;
-            return (
-              <li key={step} className="flex flex-col items-center text-center">
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
-                    done ? "bg-[#2563EB] text-white" : "bg-slate-100 text-slate-400"
-                  }`}
-                >
-                  {done ? <Check className="h-4 w-4" /> : index + 1}
-                </span>
-                <span className={`mt-1.5 text-xs ${done ? "font-medium text-slate-900" : "text-slate-400"}`}>
-                  {STATUS_LABELS[step]}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+      {/* Clean Dot-and-Line Progress Tracker */}
+      <section className="rounded-xl border border-slate-200 bg-white px-4 py-5 shadow-sm sm:px-6">
+        <div className="relative">
+          {/* Connecting Horizontal Track (center of step 1 at 10% to center of step 5 at 90%) */}
+          <div
+            aria-hidden="true"
+            className="absolute left-[10%] right-[10%] top-[7px] h-0.5 overflow-hidden rounded-full bg-slate-200"
+          >
+            <div
+              className="h-full rounded-full bg-[#2563EB] transition-all duration-500 ease-out"
+              style={{
+                width: `${(Math.max(0, currentStep) / (STATUS_ORDER.length - 1)) * 100}%`,
+              }}
+            />
+          </div>
+
+          <ol className="relative grid grid-cols-5">
+            {STATUS_ORDER.map((step, index) => {
+              const done = index <= currentStep;
+              const isCurrent = index === currentStep;
+              return (
+                <li key={step} className="flex flex-col items-center text-center">
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white">
+                    <span
+                      className={`block rounded-full transition-all duration-300 ${
+                        isCurrent
+                          ? "h-3.5 w-3.5 bg-[#2563EB] ring-4 ring-blue-100"
+                          : done
+                            ? "h-3 w-3 bg-[#2563EB]"
+                            : "h-3 w-3 border-2 border-slate-300 bg-slate-100"
+                      }`}
+                    />
+                  </span>
+                  <span
+                    className={`mt-2 text-[11px] sm:text-xs ${
+                      isCurrent
+                        ? "font-semibold text-[#2563EB]"
+                        : done
+                          ? "font-medium text-slate-800"
+                          : "text-slate-400"
+                    }`}
+                  >
+                    {STATUS_LABELS[step]}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       </section>
 
       {/* 2-Column Main Workspace */}

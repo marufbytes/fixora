@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  Activity,
   AlertTriangle,
   Building2,
   CheckCircle2,
@@ -9,7 +10,6 @@ import {
   DoorOpen,
   Inbox,
   Landmark,
-  Loader2,
   Plus,
   ShieldCheck,
   Siren,
@@ -257,7 +257,7 @@ export default async function DashboardPage() {
         label: "Active Requests",
         value: activeCount,
         hint: `${counts.PENDING} pending · ${counts.ASSIGNED + counts.IN_PROGRESS} in work`,
-        icon: Loader2,
+        icon: Wrench,
         tone: "bg-blue-50 text-blue-600",
       },
       {
@@ -288,7 +288,7 @@ export default async function DashboardPage() {
         label: "In Progress",
         value: counts.IN_PROGRESS,
         hint: "Currently being repaired",
-        icon: Loader2,
+        icon: Activity,
         tone: "bg-blue-50 text-blue-600",
       },
       {
@@ -319,7 +319,7 @@ export default async function DashboardPage() {
         label: "Active Work",
         value: counts.ASSIGNED + counts.IN_PROGRESS,
         hint: `${counts.ASSIGNED} assigned · ${counts.IN_PROGRESS} in progress`,
-        icon: Loader2,
+        icon: Activity,
         tone: "bg-blue-50 text-blue-600",
       },
       {

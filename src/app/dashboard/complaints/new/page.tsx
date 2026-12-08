@@ -4,6 +4,7 @@ import NewComplaintForm, {
   type ComplaintBuildingOption,
   type ComplaintCategoryOption,
 } from "@/components/dashboard/NewComplaintForm";
+import { listCategoriesForOwners } from "@/lib/categories";
 import { COMPLAINT_SUBMITTERS, getTenantOwnerId, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
@@ -40,19 +41,29 @@ export default async function NewComplaintPage() {
         },
       },
     }),
-    prisma.category.findMany({
-      where: {
-        OR: [{ organizationId: null }, { organization: { ownerId: tenantOwnerId } }],
-      },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    listCategoriesForOwners([tenantOwnerId]),
   ]);
 
-  const buildings: ComplaintBuildingOption[] = buildingRows;
-  const categories: ComplaintCategoryOption[] = categoryRows;
   const validLinkedUnit =
     dbUser?.unit?.building.ownerId === tenantOwnerId ? dbUser.unit : null;
+
+  // If a Resident has an Owner/Manager-assigned flat, scope their form to that single Building & Unit
+  let buildings: ComplaintBuildingOption[] = buildingRows;
+  if (user.role === "RESIDENT" && validLinkedUnit) {
+    const matchedBuilding = buildingRows.find((b) => b.id === validLinkedUnit.buildingId);
+    const matchedUnit = matchedBuilding?.units.find((u) => u.id === validLinkedUnit.id);
+    if (matchedBuilding && matchedUnit) {
+      buildings = [
+        {
+          id: matchedBuilding.id,
+          name: matchedBuilding.name,
+          units: [matchedUnit],
+        },
+      ];
+    }
+  }
+
+  const categories: ComplaintCategoryOption[] = categoryRows;
   const defaultBuildingId = validLinkedUnit?.buildingId ?? buildings[0]?.id ?? "";
   const defaultUnitId =
     validLinkedUnit?.id ??

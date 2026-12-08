@@ -63,6 +63,7 @@ export default function FindOwnerPanel({
   const [buildingId, setBuildingId] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -133,6 +134,31 @@ export default function FindOwnerPanel({
     }
   }
 
+  async function handleCancelRequest(reqItem: MyJoinRequestItem) {
+    if (!window.confirm(`Cancel your pending join request to ${reqItem.ownerName}?`)) {
+      return;
+    }
+    setCancellingId(reqItem.id);
+    setSuccess("");
+    try {
+      const res = await fetch(`/api/join-requests/${reqItem.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        window.alert(data.error || "Failed to cancel join request");
+        setCancellingId(null);
+        return;
+      }
+      setCancellingId(null);
+      setSuccess(`Cancelled join request to ${reqItem.ownerName}.`);
+      router.refresh();
+    } catch {
+      window.alert("Network error while cancelling join request");
+      setCancellingId(null);
+    }
+  }
+
   const firstName = viewerName.split(" ")[0] || viewerName;
   const isMultiOwnerTech = viewerRole === "TECHNICIAN" && linkedSet.size > 0;
 
@@ -189,11 +215,26 @@ export default function FindOwnerPanel({
                   </p>
                 </div>
 
-                <div className="shrink-0">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {req.status === "PENDING" && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                      <Clock className="h-3.5 w-3.5" /> Pending Approval
-                    </span>
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
+                        <Clock className="h-3.5 w-3.5" /> Pending Approval
+                      </span>
+                      <button
+                        type="button"
+                        disabled={cancellingId === req.id}
+                        onClick={() => handleCancelRequest(req)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+                      >
+                        {cancellingId === req.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <X className="h-3.5 w-3.5" />
+                        )}
+                        Cancel Request
+                      </button>
+                    </>
                   )}
                   {req.status === "ACCEPTED" && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">

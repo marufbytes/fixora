@@ -207,7 +207,6 @@ const NAV_CONFIG: { title: string; items: NavItem[] }[] = [
       { label: "Organizations", href: "/dashboard/organizations", icon: "organizations", roles: OWNER_ONLY },
       { label: "Buildings", href: "/dashboard/buildings", icon: "buildings", roles: STAFF_ROLES, requiresTenant: true },
       { label: "Users", href: "/dashboard/users", icon: "users", roles: STAFF_ROLES, requiresTenant: true },
-      { label: "Categories", href: "/dashboard/categories", icon: "categories", roles: STAFF_ROLES, requiresTenant: true },
       { label: "Reports", href: "/dashboard/reports", icon: "reports", roles: STAFF_ROLES, requiresTenant: true },
     ],
   },

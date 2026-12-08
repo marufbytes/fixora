@@ -211,3 +211,41 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Failed to process join request" }, { status: 500 });
   }
 }
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const joinRequest = await prisma.joinRequest.findUnique({
+    where: { id },
+    select: { id: true, requesterId: true, status: true },
+  });
+
+  if (!joinRequest) {
+    return NextResponse.json({ error: "Join request not found" }, { status: 404 });
+  }
+
+  if (joinRequest.requesterId !== user.id) {
+    return NextResponse.json(
+      { error: "Forbidden: You can only cancel your own join requests" },
+      { status: 403 },
+    );
+  }
+
+  if (joinRequest.status !== "PENDING") {
+    return NextResponse.json(
+      { error: "Only pending join requests can be cancelled" },
+      { status: 400 },
+    );
+  }
+
+  try {
+    await prisma.joinRequest.delete({ where: { id } });
+    return NextResponse.json({ message: "Join request cancelled" });
+  } catch {
+    return NextResponse.json({ error: "Failed to cancel join request" }, { status: 500 });
+  }
+}

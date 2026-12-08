@@ -73,7 +73,7 @@ const CATEGORY_RULES: CategoryRule[] = [
     ],
   },
   {
-    category: "HVAC / AC",
+    category: "HVAC/AC",
     team: "HVAC & Climate Control Team",
     keywords: [
       "ac", "air condition", "hvac", "cooling", "heating", "thermostat", "vent", "compressor", "refrigerant", "filter",
@@ -87,22 +87,22 @@ const CATEGORY_RULES: CategoryRule[] = [
     ],
   },
   {
-    category: "Elevator",
-    team: "Elevator & Lift Specialist Team",
+    category: "Appliance",
+    team: "Appliance & Lift Systems Team",
     keywords: [
-      "elevator", "lift", "stuck", "cabin", "lift door",
-      "লিফট", "আটকে",
+      "appliance", "fridge", "refrigerator", "oven", "stove", "burner", "microwave", "washing machine", "washer", "dryer", "geyser", "heater", "elevator", "lift", "stuck", "cabin", "lift door",
+      "লিফট", "আটকে", "গিজার", "ফ্রিজ", "চুলা", "ওভেন",
     ],
     steps: [
-      "Confirm passenger safety immediately via intercom and prioritize cabin release if occupied.",
-      "Inspect door sensors, interlocks, and floor alignment indicators.",
-      "Check main controller fault codes and power supply stability.",
-      "Run multi-floor test cycles before returning the elevator to service.",
+      "Confirm safety and disconnect power or gas supply to the appliance if a hazard exists.",
+      "Inspect appliance controls, sensors, heating elements, or motor assemblies.",
+      "Repair or replace faulty components according to manufacturer specifications.",
+      "Run an operational test cycle to confirm safe functionality.",
     ],
   },
   {
     category: "Carpentry",
-    team: "Carpentry & Structural Fixtures Team",
+    team: "Carpentry & Fixtures Team",
     keywords: [
       "door", "window", "lock", "hinge", "cabinet", "wood", "drawer", "handle", "glass", "latch",
       "দরজা", "জানালা", "তালা", "কাঠ", "কেবিনেট", "হ্যান্ডেল", "ছিটকিনি",
@@ -115,31 +115,31 @@ const CATEGORY_RULES: CategoryRule[] = [
     ],
   },
   {
-    category: "Cleaning",
-    team: "Janitorial & Sanitation Team",
+    category: "Cleaning/Pest",
+    team: "Sanitation & Pest Control Team",
     keywords: [
-      "clean", "garbage", "trash", "waste", "smell", "odor", "pest", "cockroach", "stain", "corridor", "stair",
-      "ময়লা", "পরিষ্কার", "আবর্জনা", "দুর্গন্ধ", "তেলাপোকা", "মশা",
+      "clean", "garbage", "trash", "waste", "smell", "odor", "pest", "cockroach", "rat", "rodent", "mosquito", "termite", "ant", "stain", "corridor", "stair",
+      "ময়লা", "পরিষ্কার", "আবর্জনা", "দুর্গন্ধ", "তেলাপোকা", "মশা", "ইঁদুর", "পোকা",
     ],
     steps: [
       "Inspect the reported area and remove accumulated waste or debris.",
       "Sanitize surfaces using appropriate disinfectant and deodorizing agents.",
-      "Apply pest-control treatment if insect or rodent activity is reported.",
+      "Apply targeted pest-control treatment if insect or rodent activity is present.",
       "Confirm cleanliness standards and schedule follow-up inspection.",
     ],
   },
   {
-    category: "Security",
-    team: "Security & Access Control Team",
+    category: "Structural",
+    team: "Civil & Structural Maintenance Team",
     keywords: [
-      "security", "cctv", "camera", "intercom", "gate", "alarm", "fire", "guard", "unauthorized", "access",
-      "সিকিউরিটি", "ক্যামেরা", "গেট", "ইন্টারকম", "গার্ড", "আগুন",
+      "wall", "ceiling", "roof", "floor", "tile", "crack", "damp", "seepage", "plaster", "paint", "concrete", "balcony", "railing",
+      "দেয়াল", "ছাদ", "মেঝে", "টাইলস", "ফাটল", "ড্যাম্প", "প্লাস্টার", "রং",
     ],
     steps: [
-      "Verify physical security of the entry point or affected zone immediately.",
-      "Check power and network connectivity for CCTV, intercom, or access hardware.",
-      "Repair or replace malfunctioning sensors, cameras, or gate locks.",
-      "Log incident findings and test alarm/communication links.",
+      "Inspect the affected wall, ceiling, or floor area to assess structural integrity and moisture source.",
+      "Remove loose plaster, damaged tiles, or peeling surface material safely.",
+      "Apply waterproofing, mortar, tile replacement, or surface refinishing as required.",
+      "Allow proper curing and verify clean finish with the resident.",
     ],
   },
 ];
@@ -209,7 +209,7 @@ function runFallbackAnalyzer(input: AnalyzeComplaintInput): AnalyzeComplaintResu
     }
   }
 
-  const baseCategory = bestRule ? bestRule.category : "General Maintenance";
+  const baseCategory = bestRule ? bestRule.category : "General";
   const suggestedCategory = matchAvailableCategory(baseCategory, input.categories);
   const assignedTeam = bestRule ? bestRule.team : "General Facility Maintenance Team";
   const troubleshootingSteps = bestRule
@@ -274,7 +274,7 @@ export async function analyzeComplaint(input: AnalyzeComplaintInput): Promise<An
     const categoryNames =
       input.categories.length > 0
         ? input.categories.map((c) => c.name).join(", ")
-        : "Plumbing, Electrical, HVAC / AC, Elevator, Carpentry, Cleaning, Security, General Maintenance";
+        : "Plumbing, Electrical, Carpentry, HVAC/AC, Appliance, Cleaning/Pest, Structural, General";
 
     const recentList =
       input.recentComplaints.length > 0
