@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, getTenantOwnerId, STAFF_ROLES, type SessionUser } from "@/lib/rbac";
+import {
+  getSessionUser,
+  getTechnicianOwnerIds,
+  getTenantOwnerId,
+  STAFF_ROLES,
+  type SessionUser,
+} from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import {
   formatTicketId,
@@ -107,14 +113,19 @@ export function canAccessTicket(
     unit: { building: { ownerId: string } };
   },
 ): boolean {
-  const tenantOwnerId = getTenantOwnerId(user);
   const ticketOwnerId = complaint.unit.building.ownerId;
+  if (user.role === "TECHNICIAN") {
+    return (
+      complaint.technicianId === user.id &&
+      getTechnicianOwnerIds(user).includes(ticketOwnerId)
+    );
+  }
+  const tenantOwnerId = getTenantOwnerId(user);
   if (!tenantOwnerId || tenantOwnerId !== ticketOwnerId) {
     return false;
   }
   if (STAFF_ROLES.includes(user.role)) return true;
   if (user.role === "RESIDENT") return complaint.residentId === user.id;
-  if (user.role === "TECHNICIAN") return complaint.technicianId === user.id;
   return false;
 }
 
@@ -220,9 +231,22 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
       const tech = await prisma.user.findUnique({
         where: { id: technicianId },
-        select: { id: true, name: true, role: true, ownerId: true },
+        select: {
+          id: true,
+          name: true,
+          role: true,
+          ownerId: true,
+          technicianOwners: {
+            where: { ownerId: ticketOwnerId },
+            select: { id: true },
+          },
+        },
       });
-      if (!tech || tech.role !== "TECHNICIAN" || tech.ownerId !== ticketOwnerId) {
+      const techInWorkspace =
+        tech &&
+        tech.role === "TECHNICIAN" &&
+        (tech.technicianOwners.length > 0 || tech.ownerId === ticketOwnerId);
+      if (!techInWorkspace) {
         return NextResponse.json(
           { error: "Selected technician does not belong to your workspace" },
           { status: 403 },

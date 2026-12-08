@@ -49,11 +49,13 @@ export default function FindOwnerPanel({
   viewerRole,
   owners,
   myRequests,
+  linkedOwnerIds = [],
 }: {
   viewerName: string;
   viewerRole: Role;
   owners: DirectoryOwnerItem[];
   myRequests: MyJoinRequestItem[];
+  linkedOwnerIds?: string[];
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -63,6 +65,8 @@ export default function FindOwnerPanel({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const linkedSet = useMemo(() => new Set(linkedOwnerIds), [linkedOwnerIds]);
 
   const pendingOwnerIds = useMemo(() => {
     const ids = new Set<string>();
@@ -130,12 +134,21 @@ export default function FindOwnerPanel({
   }
 
   const firstName = viewerName.split(" ")[0] || viewerName;
+  const isMultiOwnerTech = viewerRole === "TECHNICIAN" && linkedSet.size > 0;
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={`Welcome, ${firstName} — Find & Join an Owner`}
-        subtitle={`Your ${ROLE_LABELS[viewerRole]} account is not yet linked to a property Owner. Search for your Owner, Organization, or Building below and send a join request.`}
+        title={
+          isMultiOwnerTech
+            ? "Join Additional Owners"
+            : `Welcome, ${firstName} — Find & Join an Owner`
+        }
+        subtitle={
+          isMultiOwnerTech
+            ? `You currently work with ${linkedSet.size} property ${linkedSet.size === 1 ? "Owner" : "Owners"}. Technicians can collaborate across multiple Owners simultaneously — search below to request to join another Owner's team.`
+            : `Your ${ROLE_LABELS[viewerRole]} account is not yet linked to a property Owner. Search for your Owner, Organization, or Building below and send a join request.`
+        }
       />
 
       {success && (
@@ -230,6 +243,7 @@ export default function FindOwnerPanel({
         ) : (
           <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
             {filteredOwners.map((owner) => {
+              const isJoined = linkedSet.has(owner.id);
               const isPending = pendingOwnerIds.has(owner.id);
               return (
                 <div
@@ -292,7 +306,15 @@ export default function FindOwnerPanel({
                   </div>
 
                   <div className="pt-1">
-                    {isPending ? (
+                    {isJoined ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-medium text-emerald-800"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Already in Team
+                      </button>
+                    ) : isPending ? (
                       <button
                         type="button"
                         disabled

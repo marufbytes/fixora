@@ -7,15 +7,14 @@ import ComplaintDetailWorkspace, {
   type WorkspaceComplaint,
   type WorkspaceDuplicateSummary,
 } from "@/components/dashboard/ComplaintDetailWorkspace";
-import { STAFF_ROLES, getTenantOwnerId, requireRole } from "@/lib/rbac";
+import { STAFF_ROLES, hasAssignedWorkspace, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Ticket Details" };
 
 export default async function ComplaintDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireRole();
-  const tenantOwnerId = getTenantOwnerId(user);
-  if (!tenantOwnerId) redirect("/dashboard");
+  if (!hasAssignedWorkspace(user)) redirect("/dashboard");
 
   const { id } = await params;
 
@@ -30,6 +29,7 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
     redirect("/dashboard/complaints");
   }
 
+  const ticketOwnerId = row.unit.building.ownerId;
   const isStaff = STAFF_ROLES.includes(user.role);
 
   const [duplicateRow, techRows, activeTechCounts, categoryRows] = await Promise.all([
@@ -37,14 +37,20 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
       ? prisma.complaint.findFirst({
           where: {
             id: row.aiAnalysis.duplicateOfId,
-            unit: { building: { ownerId: tenantOwnerId } },
+            unit: { building: { ownerId: ticketOwnerId } },
           },
           select: { id: true, title: true, status: true, createdAt: true },
         })
       : Promise.resolve(null),
     isStaff
       ? prisma.user.findMany({
-          where: { role: "TECHNICIAN", ownerId: tenantOwnerId },
+          where: {
+            role: "TECHNICIAN",
+            OR: [
+              { technicianOwners: { some: { ownerId: ticketOwnerId } } },
+              { ownerId: ticketOwnerId },
+            ],
+          },
           orderBy: { name: "asc" },
           select: { id: true, name: true, email: true },
         })
@@ -55,7 +61,7 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
           where: {
             technicianId: { not: null },
             status: { notIn: ["COMPLETED", "CONFIRMED"] },
-            unit: { building: { ownerId: tenantOwnerId } },
+            unit: { building: { ownerId: ticketOwnerId } },
           },
           _count: { _all: true },
         })
@@ -63,7 +69,7 @@ export default async function ComplaintDetailPage({ params }: { params: Promise<
     isStaff
       ? prisma.category.findMany({
           where: {
-            OR: [{ organizationId: null }, { organization: { ownerId: tenantOwnerId } }],
+            OR: [{ organizationId: null }, { organization: { ownerId: ticketOwnerId } }],
           },
           orderBy: { name: "asc" },
           select: { id: true, name: true },

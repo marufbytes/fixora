@@ -199,7 +199,20 @@ export default async function DashboardPage() {
           prisma.organization.count({ where: { ownerId: tenantOwnerId } }),
           prisma.building.count({ where: { ownerId: tenantOwnerId } }),
           prisma.unit.count({ where: { building: { ownerId: tenantOwnerId } } }),
-          prisma.user.count({ where: { ownerId: tenantOwnerId } }),
+          prisma.user.count({
+            where: {
+              OR: [
+                { role: { in: ["RESIDENT", "MANAGER"] }, ownerId: tenantOwnerId },
+                {
+                  role: "TECHNICIAN",
+                  OR: [
+                    { technicianOwners: { some: { ownerId: tenantOwnerId } } },
+                    { ownerId: tenantOwnerId },
+                  ],
+                },
+              ],
+            },
+          }),
         ])
       : Promise.resolve(null),
     user.role === "OWNER"
@@ -353,12 +366,20 @@ export default async function DashboardPage() {
             <Plus className="h-4 w-4" /> New Complaint
           </Link>
         ) : (
-          <Link
-            href="/dashboard/complaints"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
-          >
-            <Wrench className="h-4 w-4" /> View Assigned Tasks
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/dashboard/join-owner"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+            >
+              <UserPlus className="h-4 w-4 text-blue-600" /> Join Another Owner
+            </Link>
+            <Link
+              href="/dashboard/complaints"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
+            >
+              <Wrench className="h-4 w-4" /> View Assigned Tasks
+            </Link>
+          </div>
         )}
       </header>
 

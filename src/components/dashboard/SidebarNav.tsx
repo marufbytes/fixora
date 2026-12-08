@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Settings,
   Tags,
+  UserPlus,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   categories: Tags,
   reports: BarChart3,
   settings: Settings,
+  joinOwner: UserPlus,
 };
 
 export default function SidebarNav({

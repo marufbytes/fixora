@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { analyzeComplaint, type TriagePriority } from "@/lib/ai";
-import { COMPLAINT_SUBMITTERS, complaintScope, getSessionUser, getTenantOwnerId } from "@/lib/rbac";
+import {
+  COMPLAINT_SUBMITTERS,
+  complaintScope,
+  getSessionUser,
+  getTenantOwnerId,
+  hasAssignedWorkspace,
+} from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import type { ComplaintPriority, ComplaintStatus } from "@/components/ui/Badges";
 
@@ -58,8 +64,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const tenantOwnerId = getTenantOwnerId(user);
-  if (!tenantOwnerId) {
+  if (!hasAssignedWorkspace(user)) {
     return NextResponse.json({ complaints: [] });
   }
 

@@ -4,12 +4,12 @@ import Link from "next/link";
 import LogoutButton from "@/components/dashboard/LogoutButton";
 import SidebarNav from "@/components/dashboard/SidebarNav";
 import Topbar, { getInitials } from "@/components/dashboard/Topbar";
-import { ROLE_LABELS, getNavForRole, getTenantOwnerId, requireRole } from "@/lib/rbac";
+import { ROLE_LABELS, getNavForRole, hasAssignedWorkspace, requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 
 async function Shell({ children }: { children: React.ReactNode }) {
   const user = await requireRole();
-  const hasTenant = Boolean(getTenantOwnerId(user));
+  const hasTenant = hasAssignedWorkspace(user);
   const sections = getNavForRole(user.role, hasTenant);
   const unreadCount = await prisma.notification.count({
     where: { userId: user.id, isRead: false },

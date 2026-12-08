@@ -16,31 +16,89 @@ export interface SessionUser {
   email: string;
   role: Role;
   ownerId: string | null;
+  technicianOwnerIds: string[];
 }
 
-/** Returns the active tenant root OWNER id, or null if the user is unassigned. */
-export function getTenantOwnerId(user: { id: string; role: Role; ownerId: string | null }): string | null {
-  return user.role === "OWNER" ? user.id : user.ownerId;
+/**
+ * Returns the active tenant root OWNER id for single-owner roles (OWNER, MANAGER, RESIDENT),
+ * or the first linked ownerId for TECHNICIAN when a single fallback id is needed.
+ */
+export function getTenantOwnerId(user: {
+  id: string;
+  role: Role;
+  ownerId: string | null;
+  technicianOwnerIds?: string[];
+}): string | null {
+  if (user.role === "OWNER") return user.id;
+  if (user.role === "TECHNICIAN") {
+    return user.technicianOwnerIds?.[0] ?? user.ownerId ?? null;
+  }
+  return user.ownerId;
 }
 
-/** True when a non-OWNER user has not yet joined an Owner's workspace. */
-export function isUnassignedUser(user: { role: Role; ownerId: string | null }): boolean {
-  return user.role !== "OWNER" && !user.ownerId;
+/** Returns all Owner IDs a Technician is linked to (TechnicianOwner + legacy ownerId). */
+export function getTechnicianOwnerIds(user: {
+  role: Role;
+  ownerId: string | null;
+  technicianOwnerIds?: string[];
+}): string[] {
+  if (user.role !== "TECHNICIAN") return [];
+  return Array.from(
+    new Set([
+      ...(user.technicianOwnerIds ?? []),
+      ...(user.ownerId ? [user.ownerId] : []),
+    ]),
+  );
+}
+
+/** True when the user belongs to at least one workspace (Owners always true; Technicians if >= 1 link). */
+export function hasAssignedWorkspace(user: {
+  id: string;
+  role: Role;
+  ownerId: string | null;
+  technicianOwnerIds?: string[];
+}): boolean {
+  if (user.role === "OWNER") return true;
+  if (user.role === "TECHNICIAN") {
+    return getTechnicianOwnerIds(user).length > 0;
+  }
+  return Boolean(user.ownerId);
+}
+
+/** True when a non-OWNER user has not yet joined any Owner's workspace. */
+export function isUnassignedUser(user: {
+  id: string;
+  role: Role;
+  ownerId: string | null;
+  technicianOwnerIds?: string[];
+}): boolean {
+  return !hasAssignedWorkspace(user);
 }
 
 /** Returns the signed-in user from the NextAuth JWT session, or null. */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const session = await getServerSession(authOptions);
   const user = session?.user as
-    | { id?: string; name?: string | null; email?: string | null; role?: unknown; ownerId?: string | null }
+    | {
+        id?: string;
+        name?: string | null;
+        email?: string | null;
+        role?: unknown;
+        ownerId?: string | null;
+        technicianOwnerIds?: unknown;
+      }
     | undefined;
   if (!user?.id || !isRole(user.role)) return null;
+  const techIds = Array.isArray(user.technicianOwnerIds)
+    ? user.technicianOwnerIds.filter((v): v is string => typeof v === "string")
+    : [];
   return {
     id: user.id,
     name: user.name ?? user.email ?? "User",
     email: user.email ?? "",
     role: user.role,
     ownerId: typeof user.ownerId === "string" ? user.ownerId : null,
+    technicianOwnerIds: techIds,
   };
 }
 
@@ -56,14 +114,28 @@ export async function requireRole(allowed: readonly Role[] = ROLES): Promise<Ses
 }
 
 /**
- * Prisma `where` clause limiting complaints strictly to the active tenant and role.
- * If a non-OWNER user has no ownerId (unassigned), returns an impossible filter for Manager
- * or scopes strictly to own tickets within assigned tenant.
+ * Prisma `where` clause limiting complaints strictly to what the role may see:
+ * - TECHNICIAN: tickets assigned to them across ALL Owners they are linked with.
+ * - RESIDENT: tickets submitted by them inside their single Owner workspace.
+ * - MANAGER / OWNER: all tickets inside their active tenantOwnerId.
  */
 export function complaintScope(user: SessionUser): Record<string, unknown> {
+  if (user.role === "TECHNICIAN") {
+    const linkedOwners = getTechnicianOwnerIds(user);
+    if (linkedOwners.length === 0) {
+      return { id: "__unassigned__" };
+    }
+    return {
+      technicianId: user.id,
+      OR: [
+        { building: { ownerId: { in: linkedOwners } } },
+        { unit: { building: { ownerId: { in: linkedOwners } } } },
+      ],
+    };
+  }
+
   const tenantOwnerId = getTenantOwnerId(user);
   if (!tenantOwnerId) {
-    // Unassigned users cannot view any tenant complaints.
     return { id: "__unassigned__" };
   }
 
@@ -77,10 +149,6 @@ export function complaintScope(user: SessionUser): Record<string, unknown> {
   if (user.role === "RESIDENT") {
     return { residentId: user.id, ...tenantFilter };
   }
-  if (user.role === "TECHNICIAN") {
-    return { technicianId: user.id, ...tenantFilter };
-  }
-  // OWNER and MANAGER see all complaints strictly inside their tenantOwnerId.
   return tenantFilter;
 }
 
@@ -94,7 +162,8 @@ export type NavIconName =
   | "users"
   | "categories"
   | "reports"
-  | "settings";
+  | "settings"
+  | "joinOwner";
 
 export interface NavItem {
   label: string;
@@ -120,6 +189,13 @@ const NAV_CONFIG: { title: string; items: NavItem[] }[] = [
         href: "/dashboard/complaints/new",
         icon: "newComplaint",
         roles: COMPLAINT_SUBMITTERS,
+        requiresTenant: true,
+      },
+      {
+        label: "Join Another Owner",
+        href: "/dashboard/join-owner",
+        icon: "joinOwner",
+        roles: ["TECHNICIAN"],
         requiresTenant: true,
       },
       { label: "Notifications", href: "/dashboard/notifications", icon: "notifications", roles: ROLES },

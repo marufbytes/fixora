@@ -122,9 +122,14 @@ export default function RegisterPage() {
           <option value="TECHNICIAN">Technician</option>
           <option value="OWNER">Organization Owner</option>
         </select>
-        {form.role !== "OWNER" && (
+        {form.role === "RESIDENT" && (
           <p className="text-xs text-slate-500">
-            After signing in, you can search for your building Owner and send a join request.
+            No building or flat selection needed now — your property Owner or Manager will assign your flat once you join their workspace.
+          </p>
+        )}
+        {(form.role === "MANAGER" || form.role === "TECHNICIAN") && (
+          <p className="text-xs text-slate-500">
+            After signing in, you can search for property Owners to join or be added directly to their team.
           </p>
         )}
       </div>

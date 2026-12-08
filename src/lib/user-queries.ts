@@ -51,22 +51,42 @@ const userListSelect = {
   role: true,
   ownerId: true,
   organizationId: true,
-  organization: { select: { name: true } },
+  organization: { select: { name: true, ownerId: true } },
   unitId: true,
-  unit: { select: { id: true, unitNumber: true, floor: true, building: { select: { id: true, name: true } } } },
+  unit: {
+    select: {
+      id: true,
+      unitNumber: true,
+      floor: true,
+      building: { select: { id: true, name: true, ownerId: true } },
+    },
+  },
   createdAt: true,
   _count: { select: { submittedComplaints: true, assignedComplaints: true } },
 } as const;
 
 /**
- * Lists users strictly inside the active tenant (`user.ownerId === tenantOwnerId`, plus the tenant Owner row).
+ * Lists users strictly inside the active tenant:
+ * - Tenant Owner (`id === tenantOwnerId`)
+ * - Single-owner roles (`RESIDENT`, `MANAGER`) with `ownerId === tenantOwnerId`
+ * - Multi-owner `TECHNICIAN` linked via `TechnicianOwner` (or legacy `ownerId === tenantOwnerId`)
  */
 export async function listTenantUsers(viewer: SessionUser, roleFilter?: Role): Promise<UserListItem[]> {
   const tenantOwnerId = getTenantOwnerId(viewer);
   if (!tenantOwnerId) return [];
 
   const where: Record<string, unknown> = {
-    OR: [{ ownerId: tenantOwnerId }, { id: tenantOwnerId }],
+    OR: [
+      { id: tenantOwnerId },
+      { role: { in: ["RESIDENT", "MANAGER"] }, ownerId: tenantOwnerId },
+      {
+        role: "TECHNICIAN",
+        OR: [
+          { technicianOwners: { some: { ownerId: tenantOwnerId } } },
+          { ownerId: tenantOwnerId },
+        ],
+      },
+    ],
     ...(roleFilter ? { role: roleFilter } : {}),
   };
 
@@ -78,40 +98,66 @@ export async function listTenantUsers(viewer: SessionUser, roleFilter?: Role): P
   });
 
   const technicianIds = rows.filter((r) => r.role === "TECHNICIAN").map((r) => r.id);
-  const activeGroups = technicianIds.length
-    ? await prisma.complaint.groupBy({
-        by: ["technicianId"],
-        where: {
-          technicianId: { in: technicianIds },
-          status: { notIn: ["COMPLETED", "CONFIRMED"] },
-          unit: { building: { ownerId: tenantOwnerId } },
-        },
-        _count: { _all: true },
-      })
-    : [];
+  const [totalGroups, activeGroups] = technicianIds.length
+    ? await Promise.all([
+        prisma.complaint.groupBy({
+          by: ["technicianId"],
+          where: {
+            technicianId: { in: technicianIds },
+            OR: [
+              { building: { ownerId: tenantOwnerId } },
+              { unit: { building: { ownerId: tenantOwnerId } } },
+            ],
+          },
+          _count: { _all: true },
+        }),
+        prisma.complaint.groupBy({
+          by: ["technicianId"],
+          where: {
+            technicianId: { in: technicianIds },
+            status: { notIn: ["COMPLETED", "CONFIRMED"] },
+            OR: [
+              { building: { ownerId: tenantOwnerId } },
+              { unit: { building: { ownerId: tenantOwnerId } } },
+            ],
+          },
+          _count: { _all: true },
+        }),
+      ])
+    : [[], []];
+
+  const totalByTechnician = new Map<string, number>();
+  for (const g of totalGroups) {
+    if (g.technicianId) totalByTechnician.set(g.technicianId, g._count._all);
+  }
   const activeByTechnician = new Map<string, number>();
   for (const g of activeGroups) {
     if (g.technicianId) activeByTechnician.set(g.technicianId, g._count._all);
   }
 
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    email: r.email,
-    phone: r.phone,
-    role: r.role,
-    ownerId: r.ownerId,
-    organizationId: r.organizationId,
-    organizationName: r.organization?.name ?? null,
-    unitId: r.unitId,
-    unitNumber: r.unit?.unitNumber ?? null,
-    buildingId: r.unit?.building.id ?? null,
-    buildingName: r.unit?.building.name ?? null,
-    submittedCount: r._count.submittedComplaints,
-    assignedCount: r._count.assignedComplaints,
-    activeAssignedCount: activeByTechnician.get(r.id) ?? 0,
-    createdAt: r.createdAt.toISOString(),
-  }));
+  return rows.map((r) => {
+    const orgInTenant = r.organization?.ownerId === tenantOwnerId;
+    const unitInTenant = r.unit?.building.ownerId === tenantOwnerId;
+
+    return {
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      phone: r.phone,
+      role: r.role,
+      ownerId: r.ownerId,
+      organizationId: orgInTenant ? r.organizationId : null,
+      organizationName: orgInTenant ? (r.organization?.name ?? null) : null,
+      unitId: unitInTenant ? r.unitId : null,
+      unitNumber: unitInTenant ? (r.unit?.unitNumber ?? null) : null,
+      buildingId: unitInTenant ? (r.unit?.building.id ?? null) : null,
+      buildingName: unitInTenant ? (r.unit?.building.name ?? null) : null,
+      submittedCount: r._count.submittedComplaints,
+      assignedCount: r.role === "TECHNICIAN" ? (totalByTechnician.get(r.id) ?? 0) : r._count.assignedComplaints,
+      activeAssignedCount: activeByTechnician.get(r.id) ?? 0,
+      createdAt: r.createdAt.toISOString(),
+    };
+  });
 }
 
 /**
@@ -123,6 +169,9 @@ export async function listOtherUsersReadOnly(ownerId: string): Promise<OtherUser
     where: {
       id: { not: ownerId },
       OR: [{ ownerId: null }, { ownerId: { not: ownerId } }],
+      NOT: {
+        technicianOwners: { some: { ownerId } },
+      },
     },
     orderBy: { createdAt: "desc" },
     take: 300,
@@ -135,6 +184,7 @@ export async function listOtherUsersReadOnly(ownerId: string): Promise<OtherUser
       organization: { select: { name: true } },
       ownedOrganizations: { take: 1, select: { name: true } },
       owner: { select: { name: true } },
+      _count: { select: { technicianOwners: true } },
     },
   });
 
@@ -142,6 +192,14 @@ export async function listOtherUsersReadOnly(ownerId: string): Promise<OtherUser
     let organizationOrStatus = "Unassigned";
     if (r.role === "OWNER") {
       organizationOrStatus = r.ownedOrganizations[0]?.name ?? "Independent Owner";
+    } else if (r.role === "TECHNICIAN") {
+      const linkCount = r._count.technicianOwners + (r.ownerId ? 1 : 0);
+      if (linkCount > 0) {
+        organizationOrStatus =
+          linkCount === 1
+            ? (r.organization?.name ?? (r.owner?.name ? `${r.owner.name}'s Workspace` : "Active in 1 Workspace"))
+            : `Active in ${linkCount} Workspaces`;
+      }
     } else if (r.organization?.name) {
       organizationOrStatus = r.organization.name;
     } else if (r.owner?.name) {

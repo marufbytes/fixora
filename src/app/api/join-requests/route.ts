@@ -73,14 +73,21 @@ export async function POST(req: Request) {
 
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { id: true, name: true, role: true, ownerId: true },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      ownerId: true,
+      technicianOwners: { select: { ownerId: true } },
+    },
   });
 
   if (!dbUser) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  if (dbUser.ownerId) {
+  // Single-owner roles (RESIDENT / MANAGER) can belong to at most one Owner at a time
+  if (dbUser.role !== "TECHNICIAN" && dbUser.ownerId) {
     return NextResponse.json(
       { error: "You already belong to an Owner's workspace" },
       { status: 400 },
@@ -110,6 +117,18 @@ export async function POST(req: Request) {
 
     if (!targetOwner || targetOwner.role !== "OWNER") {
       return NextResponse.json({ error: "Selected Owner was not found" }, { status: 404 });
+    }
+
+    // Technicians can join multiple Owners, but cannot re-join an Owner they are already linked with
+    if (
+      dbUser.role === "TECHNICIAN" &&
+      (dbUser.ownerId === targetOwner.id ||
+        dbUser.technicianOwners.some((t) => t.ownerId === targetOwner.id))
+    ) {
+      return NextResponse.json(
+        { error: "You are already a member of this Owner's team" },
+        { status: 400 },
+      );
     }
 
     if (buildingId) {

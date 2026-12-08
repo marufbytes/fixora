@@ -96,6 +96,7 @@ export async function POST(req: Request) {
       }
     }
 
+    const isTechnician = role === "TECHNICIAN";
     const created = await prisma.user.create({
       data: {
         name,
@@ -103,9 +104,16 @@ export async function POST(req: Request) {
         password: await bcrypt.hash(password, 10),
         phone,
         role,
-        ownerId: tenantOwnerId,
+        ownerId: isTechnician ? null : tenantOwnerId,
         organizationId,
-        unitId,
+        unitId: role === "RESIDENT" ? unitId : null,
+        ...(isTechnician
+          ? {
+              technicianOwners: {
+                create: { ownerId: tenantOwnerId },
+              },
+            }
+          : {}),
       },
       select: { id: true, name: true, email: true, role: true, ownerId: true },
     });

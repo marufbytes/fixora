@@ -22,7 +22,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       requestedRole: true,
       buildingId: true,
       status: true,
-      requester: { select: { id: true, name: true, role: true, ownerId: true } },
+      requester: {
+        select: {
+          id: true,
+          name: true,
+          role: true,
+          ownerId: true,
+          unit: { select: { id: true, building: { select: { ownerId: true } } } },
+        },
+      },
     },
   });
 
@@ -43,14 +51,50 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const action = typeof body?.action === "string" ? body.action.toUpperCase() : "";
 
     if (action === "ACCEPT") {
+      // Multi-Owner Rule for TECHNICIAN: create TechnicianOwner link without touching other Owners' requests
+      if (joinRequest.requester.role === "TECHNICIAN") {
+        await prisma.$transaction(async (tx) => {
+          await tx.joinRequest.update({
+            where: { id },
+            data: { status: "ACCEPTED" },
+          });
+
+          await tx.technicianOwner.upsert({
+            where: {
+              technicianId_ownerId: {
+                technicianId: joinRequest.requesterId,
+                ownerId: user.id,
+              },
+            },
+            create: {
+              technicianId: joinRequest.requesterId,
+              ownerId: user.id,
+            },
+            update: {},
+          });
+
+          await tx.notification.create({
+            data: {
+              userId: joinRequest.requesterId,
+              title: "Join Request Accepted",
+              message: `${user.name} accepted your request to join their maintenance team as a Technician.`,
+              link: "/dashboard",
+            },
+          });
+        });
+
+        return NextResponse.json({ message: "Technician added to your team" });
+      }
+
+      // Strict 1-Owner Rule for RESIDENT and MANAGER
       if (joinRequest.requester.ownerId && joinRequest.requester.ownerId !== user.id) {
         await prisma.joinRequest.update({
           where: { id },
           data: { status: "REJECTED" },
         });
         return NextResponse.json(
-          { error: "This user has already joined another Owner's workspace" },
-          { status: 400 },
+          { error: "This user is already assigned to another owner." },
+          { status: 409 },
         );
       }
 
@@ -97,13 +141,20 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         organizationId = defaultOrg?.id ?? null;
       }
 
+      const preservedUnitId =
+        joinRequest.requester.unit && joinRequest.requester.unit.building.ownerId === user.id
+          ? joinRequest.requester.unit.id
+          : null;
+      const resolvedUnitId =
+        joinRequest.requester.role === "RESIDENT" ? unitId ?? preservedUnitId : null;
+
       await prisma.$transaction(async (tx) => {
         await tx.joinRequest.update({
           where: { id },
           data: { status: "ACCEPTED" },
         });
 
-        // Cancel any other pending requests from this user to other owners
+        // Cancel any other pending requests from this single-owner user to other owners
         await tx.joinRequest.updateMany({
           where: {
             requesterId: joinRequest.requesterId,
@@ -118,7 +169,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           data: {
             ownerId: user.id,
             organizationId,
-            ...(joinRequest.requester.role === "RESIDENT" && unitId ? { unitId } : {}),
+            unitId: resolvedUnitId,
           },
         });
 

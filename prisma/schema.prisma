@@ -67,8 +67,10 @@ model User {
   statusChanges       StatusHistory[] @relation("UserStatusChanges")
   notifications       Notification[]  @relation("UserNotifications")
   teamMembers         User[]          @relation("OwnerTeam")
-  joinRequestsSent    JoinRequest[]   @relation("JoinRequester")
-  joinRequestsReceived JoinRequest[]  @relation("JoinOwner")
+  joinRequestsSent     JoinRequest[]     @relation("JoinRequester")
+  joinRequestsReceived JoinRequest[]     @relation("JoinOwner")
+  technicianOwners     TechnicianOwner[] @relation("TechnicianToOwner")
+  ownedTechnicians     TechnicianOwner[] @relation("OwnerToTechnician")
 
   @@index([ownerId])
   @@index([organizationId])
@@ -289,4 +291,18 @@ model JoinRequest {
   @@index([requesterId])
   @@index([ownerId, status])
   @@index([buildingId])
+}
+
+
+model TechnicianOwner {
+  id           String   @id @default(cuid())
+  technicianId String
+  technician   User     @relation("TechnicianToOwner", fields: [technicianId], references: [id], onDelete: Cascade)
+  ownerId      String
+  owner        User     @relation("OwnerToTechnician", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@unique([technicianId, ownerId])
+  @@index([technicianId])
+  @@index([ownerId])
 }

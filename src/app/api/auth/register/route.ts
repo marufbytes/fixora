@@ -38,6 +38,7 @@ export async function POST(req: Request) {
 
     const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
+    // Self-registration strictly creates unassigned accounts without any building/unit assignment.
     const user = await prisma.user.create({
       data: {
         name: trimmedName,
@@ -45,6 +46,7 @@ export async function POST(req: Request) {
         password: hashedPassword,
         role: selectedRole,
         ownerId: null,
+        unitId: null,
       },
     });
 

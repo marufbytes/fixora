@@ -1,17 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Building2,
   Check,
+  CheckCircle2,
   Eye,
   Loader2,
+  Lock,
   Pencil,
   Plus,
   Search,
   Shield,
   Trash2,
+  UserCheck,
+  UserMinus,
   UserPlus,
   Users,
   X,
@@ -38,9 +42,29 @@ export interface UserOrganizationOption {
   name: string;
 }
 
+interface AvailableUserOption {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  status: "AVAILABLE" | "IN_YOUR_TEAM" | "ASSIGNED_OTHER";
+  statusLabel: string;
+  unitId: string | null;
+  unitNumber: string | null;
+  buildingId: string | null;
+  buildingName: string | null;
+}
+
 type MainSectionTab = "TEAM" | "REQUESTS" | "OTHER";
+type AddModalTab = "CREATE" | "EXISTING";
 
 const ROLE_TABS: ("ALL" | Role)[] = ["ALL", "RESIDENT", "TECHNICIAN", "MANAGER", "OWNER"];
+const ATTACH_ROLE_FILTERS: ("ALL" | "RESIDENT" | "TECHNICIAN" | "MANAGER")[] = [
+  "ALL",
+  "RESIDENT",
+  "TECHNICIAN",
+  "MANAGER",
+];
 
 const ROLE_STYLES: Record<Role, string> = {
   RESIDENT: "bg-blue-50 text-blue-700",
@@ -75,7 +99,10 @@ export default function UserManager({
   const [sectionTab, setSectionTab] = useState<MainSectionTab>("TEAM");
   const [tab, setTab] = useState<"ALL" | Role>("ALL");
   const [query, setQuery] = useState("");
+
+  // Add / Edit modal state
   const [modalOpen, setModalOpen] = useState(false);
+  const [addMode, setAddMode] = useState<AddModalTab>("CREATE");
   const [editing, setEditing] = useState<UserListItem | null>(null);
   const [form, setForm] = useState({
     name: "",
@@ -91,6 +118,20 @@ export default function UserManager({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [passwordError, setPasswordError] = useState("");
+
+  // "Add Existing User" tab state
+  const [existingQuery, setExistingQuery] = useState("");
+  const [existingRoleFilter, setExistingRoleFilter] = useState<
+    "ALL" | "RESIDENT" | "TECHNICIAN" | "MANAGER"
+  >("ALL");
+  const [availableUsers, setAvailableUsers] = useState<AvailableUserOption[]>([]);
+  const [fetchingAvailable, setFetchingAvailable] = useState(false);
+  const [selectedExistingId, setSelectedExistingId] = useState<string>("");
+  const [attachOrgId, setAttachOrgId] = useState("");
+  const [attachBuildingId, setAttachBuildingId] = useState("");
+  const [attachUnitId, setAttachUnitId] = useState("");
+  const [attachLoading, setAttachLoading] = useState(false);
+  const [attachError, setAttachError] = useState("");
 
   // Accept join request modal state
   const [acceptingRequest, setAcceptingRequest] = useState<PendingJoinRequestItem | null>(null);
@@ -129,8 +170,51 @@ export default function UserManager({
   }, [users, otherUsers, sectionTab]);
 
   const unitsForBuilding = buildings.find((b) => b.id === form.buildingId)?.units ?? [];
+  const attachUnitsForBuilding =
+    buildings.find((b) => b.id === attachBuildingId)?.units ?? [];
   const acceptUnitsForBuilding =
     buildings.find((b) => b.id === acceptBuildingId)?.units ?? [];
+
+  const selectedExistingUser = useMemo(
+    () => availableUsers.find((u) => u.id === selectedExistingId && u.status === "AVAILABLE") ?? null,
+    [availableUsers, selectedExistingId],
+  );
+
+  // Fetch matching registered accounts whenever the "Add Existing User" tab is active
+  useEffect(() => {
+    if (!modalOpen || editing || addMode !== "EXISTING") return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setFetchingAvailable(true);
+      try {
+        const params = new URLSearchParams();
+        if (existingQuery.trim()) params.set("q", existingQuery.trim());
+        if (existingRoleFilter !== "ALL") params.set("role", existingRoleFilter);
+
+        const res = await fetch(`/api/users/available?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.users)) {
+          setAvailableUsers(data.users);
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setAttachError("Failed to search existing users");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setFetchingAvailable(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [modalOpen, editing, addMode, existingQuery, existingRoleFilter]);
 
   // Strict UI isolation rules: never edit/delete yourself, any OWNER, or users outside your tenant
   function canManage(u: UserListItem) {
@@ -147,6 +231,7 @@ export default function UserManager({
 
   function openCreate() {
     setEditing(null);
+    setAddMode("CREATE");
     setForm({
       name: "",
       email: "",
@@ -159,11 +244,22 @@ export default function UserManager({
     });
     setError("");
     setPasswordError("");
+
+    // Reset "Add Existing User" tab state
+    setExistingQuery("");
+    setExistingRoleFilter("ALL");
+    setSelectedExistingId("");
+    setAttachOrgId(organizations[0]?.id ?? "");
+    setAttachBuildingId("");
+    setAttachUnitId("");
+    setAttachError("");
+
     setModalOpen(true);
   }
 
   function openEdit(u: UserListItem) {
     setEditing(u);
+    setAddMode("CREATE");
     setForm({
       name: u.name,
       email: u.email,
@@ -180,11 +276,25 @@ export default function UserManager({
   }
 
   function closeModal() {
-    if (loading) return;
+    if (loading || attachLoading) return;
     setModalOpen(false);
     setEditing(null);
     setError("");
     setPasswordError("");
+    setAttachError("");
+  }
+
+  function handleSelectExistingUser(candidate: AvailableUserOption) {
+    if (candidate.status !== "AVAILABLE") return;
+    setSelectedExistingId(candidate.id);
+    setAttachError("");
+    if (candidate.role === "RESIDENT") {
+      setAttachBuildingId(candidate.buildingId ?? "");
+      setAttachUnitId(candidate.unitId ?? "");
+    } else {
+      setAttachBuildingId("");
+      setAttachUnitId("");
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -243,16 +353,58 @@ export default function UserManager({
     }
   }
 
+  async function handleAttachExisting(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedExistingUser) {
+      setAttachError("Please select an available user from the list.");
+      return;
+    }
+
+    setAttachError("");
+    setAttachLoading(true);
+
+    try {
+      const res = await fetch("/api/users/attach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: selectedExistingUser.id,
+          organizationId: attachOrgId || null,
+          unitId:
+            selectedExistingUser.role === "RESIDENT" ? attachUnitId || null : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAttachError(data.error || "Failed to add existing user");
+        setAttachLoading(false);
+        return;
+      }
+
+      setAttachLoading(false);
+      setModalOpen(false);
+      router.refresh();
+    } catch {
+      setAttachError("Network error while adding existing user");
+      setAttachLoading(false);
+    }
+  }
+
   async function handleDelete(u: UserListItem) {
-    if (!window.confirm(`Delete user "${u.name}" (${u.email})? This cannot be undone.`)) return;
+    const confirmMsg =
+      u.role === "TECHNICIAN"
+        ? `Remove technician "${u.name}" (${u.email}) from your team? Their Fixora account and any other Owner workspaces will remain active.`
+        : `Delete user "${u.name}" (${u.email})? This cannot be undone.`;
+
+    if (!window.confirm(confirmMsg)) return;
     setDeletingId(u.id);
     try {
       const res = await fetch(`/api/users/${u.id}`, { method: "DELETE" });
       const data = await res.json();
-      if (!res.ok) window.alert(data.error || "Failed to delete user");
+      if (!res.ok) window.alert(data.error || "Failed to remove user");
       else router.refresh();
     } catch {
-      window.alert("Network error while deleting user");
+      window.alert("Network error while removing user");
     }
     setDeletingId(null);
   }
@@ -262,8 +414,7 @@ export default function UserManager({
     setAcceptOrgId(organizations[0]?.id ?? "");
     const initialBld = req.buildingId ?? buildings[0]?.id ?? "";
     setAcceptBuildingId(initialBld);
-    const firstUnit = buildings.find((b) => b.id === initialBld)?.units[0]?.id ?? "";
-    setAcceptUnitId(req.requestedRole === "RESIDENT" ? firstUnit : "");
+    setAcceptUnitId("");
     setRequestError("");
   }
 
@@ -435,7 +586,7 @@ export default function UserManager({
             <EmptyState
               icon={Users}
               title="No workspace members found"
-              description="Add a resident, technician, or manager directly, or accept a pending join request."
+              description="Create a new user, attach an existing registered account, or accept a pending join request."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -515,11 +666,17 @@ export default function UserManager({
                               type="button"
                               onClick={() => handleDelete(u)}
                               disabled={deletingId === u.id}
-                              title="Delete user"
+                              title={
+                                u.role === "TECHNICIAN"
+                                  ? "Unlink technician from your team"
+                                  : "Delete user"
+                              }
                               className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                             >
                               {deletingId === u.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : u.role === "TECHNICIAN" ? (
+                                <UserMinus className="h-4 w-4" />
                               ) : (
                                 <Trash2 className="h-4 w-4" />
                               )}
@@ -722,7 +879,7 @@ export default function UserManager({
       {/* Add / Edit User Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl">
+          <div className="my-auto w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h3 className="text-base font-semibold text-slate-900">
                 {editing ? "Edit Workspace Member" : "Add User to Workspace"}
@@ -736,191 +893,484 @@ export default function UserManager({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4 p-5">
-              {error && (
-                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                  {error}
-                </p>
-              )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label htmlFor="u-name" className="block text-sm font-medium text-slate-700">
-                    Full name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="u-name"
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="u-phone" className="block text-sm font-medium text-slate-700">
-                    Phone
-                  </label>
-                  <input
-                    id="u-phone"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="Optional"
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              {!editing && (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="u-email" className="block text-sm font-medium text-slate-700">
-                      Email <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="u-email"
-                      type="email"
-                      required
-                      value={form.email}
-                      onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="u-pass" className="block text-sm font-medium text-slate-700">
-                      Password <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      id="u-pass"
-                      type="password"
-                      required
-                      minLength={6}
-                      value={form.password}
-                      onChange={(e) => {
-                        setForm({ ...form, password: e.target.value });
-                        if (passwordError) setPasswordError("");
-                      }}
-                      placeholder="Min. 6 chars & 1 uppercase"
-                      className={`${inputClass} ${passwordError ? "border-red-400 focus:border-red-500 focus:ring-red-200" : ""}`}
-                    />
-                    {passwordError ? (
-                      <p role="alert" className="text-xs font-medium text-red-600">
-                        {passwordError}
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-slate-500">{PASSWORD_POLICY_MESSAGE}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-              {editing && (
-                <p className="text-xs text-slate-500">
-                  Email: {editing.email} (cannot be changed here)
-                </p>
-              )}
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label htmlFor="u-role" className="block text-sm font-medium text-slate-700">
-                    Role
-                  </label>
-                  <select
-                    id="u-role"
-                    value={form.role}
-                    onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
-                    className={inputClass}
-                  >
-                    {assignableRoles.map((r) => (
-                      <option key={r} value={r}>
-                        {ROLE_LABELS[r]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="u-org" className="block text-sm font-medium text-slate-700">
-                    Organization
-                  </label>
-                  <select
-                    id="u-org"
-                    value={form.organizationId}
-                    onChange={(e) => setForm({ ...form, organizationId: e.target.value })}
-                    className={inputClass}
-                  >
-                    <option value="">None</option>
-                    {organizations.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {form.role === "RESIDENT" && (
-                <div className="grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="u-building" className="block text-sm font-medium text-slate-700">
-                      Building
-                    </label>
-                    <select
-                      id="u-building"
-                      value={form.buildingId}
-                      onChange={(e) =>
-                        setForm({ ...form, buildingId: e.target.value, unitId: "" })
-                      }
-                      className={inputClass}
-                    >
-                      <option value="">Select building</option>
-                      {buildings.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="u-unit" className="block text-sm font-medium text-slate-700">
-                      Unit
-                    </label>
-                    <select
-                      id="u-unit"
-                      value={form.unitId}
-                      disabled={!form.buildingId}
-                      onChange={(e) => setForm({ ...form, unitId: e.target.value })}
-                      className={inputClass}
-                    >
-                      <option value="">
-                        {form.buildingId ? "Select unit" : "Choose building first"}
-                      </option>
-                      {unitsForBuilding.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.unitNumber} (Floor {u.floor})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
+            {/* Two-Tab Mode Switcher when adding a user */}
+            {!editing && (
+              <div className="grid grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50/80 p-2">
                 <button
                   type="button"
-                  onClick={closeModal}
-                  disabled={loading}
-                  className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  onClick={() => {
+                    setAddMode("CREATE");
+                    setError("");
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                    addMode === "CREATE"
+                      ? "bg-white text-blue-700 shadow-sm ring-1 ring-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
                 >
-                  Cancel
+                  <Plus className="h-3.5 w-3.5" />
+                  Create New User
                 </button>
                 <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  type="button"
+                  onClick={() => {
+                    setAddMode("EXISTING");
+                    setAttachError("");
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                    addMode === "EXISTING"
+                      ? "bg-white text-blue-700 shadow-sm ring-1 ring-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
                 >
-                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {editing ? "Save Changes" : "Create User"}
+                  <UserCheck className="h-3.5 w-3.5" />
+                  Add Existing User
                 </button>
               </div>
-            </form>
+            )}
+
+            {/* MODE 1: CREATE NEW USER (or EDIT EXISTING MEMBER) */}
+            {(editing || addMode === "CREATE") && (
+              <form onSubmit={handleSubmit} className="space-y-4 p-5">
+                {error && (
+                  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                    {error}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label htmlFor="u-name" className="block text-sm font-medium text-slate-700">
+                      Full name <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="u-name"
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="u-phone" className="block text-sm font-medium text-slate-700">
+                      Phone
+                    </label>
+                    <input
+                      id="u-phone"
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      placeholder="Optional"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                {!editing && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label htmlFor="u-email" className="block text-sm font-medium text-slate-700">
+                        Email <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        id="u-email"
+                        type="email"
+                        required
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="u-pass" className="block text-sm font-medium text-slate-700">
+                        Password <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        id="u-pass"
+                        type="password"
+                        required
+                        minLength={6}
+                        value={form.password}
+                        onChange={(e) => {
+                          setForm({ ...form, password: e.target.value });
+                          if (passwordError) setPasswordError("");
+                        }}
+                        placeholder="Min. 6 chars & 1 uppercase"
+                        className={`${inputClass} ${passwordError ? "border-red-400 focus:border-red-500 focus:ring-red-200" : ""}`}
+                      />
+                      {passwordError ? (
+                        <p role="alert" className="text-xs font-medium text-red-600">
+                          {passwordError}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-slate-500">{PASSWORD_POLICY_MESSAGE}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {editing && (
+                  <p className="text-xs text-slate-500">
+                    Email: {editing.email} (cannot be changed here)
+                  </p>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label htmlFor="u-role" className="block text-sm font-medium text-slate-700">
+                      Role
+                    </label>
+                    <select
+                      id="u-role"
+                      value={form.role}
+                      onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
+                      className={inputClass}
+                    >
+                      {assignableRoles.map((r) => (
+                        <option key={r} value={r}>
+                          {ROLE_LABELS[r]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="u-org" className="block text-sm font-medium text-slate-700">
+                      Organization
+                    </label>
+                    <select
+                      id="u-org"
+                      value={form.organizationId}
+                      onChange={(e) => setForm({ ...form, organizationId: e.target.value })}
+                      className={inputClass}
+                    >
+                      <option value="">None</option>
+                      {organizations.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {form.role === "RESIDENT" && (
+                  <div className="grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label htmlFor="u-building" className="block text-sm font-medium text-slate-700">
+                        Building
+                      </label>
+                      <select
+                        id="u-building"
+                        value={form.buildingId}
+                        onChange={(e) =>
+                          setForm({ ...form, buildingId: e.target.value, unitId: "" })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="">Select building</option>
+                        {buildings.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="u-unit" className="block text-sm font-medium text-slate-700">
+                        Unit
+                      </label>
+                      <select
+                        id="u-unit"
+                        value={form.unitId}
+                        disabled={!form.buildingId}
+                        onChange={(e) => setForm({ ...form, unitId: e.target.value })}
+                        className={inputClass}
+                      >
+                        <option value="">
+                          {form.buildingId ? "Select unit (or assign later)" : "Choose building first"}
+                        </option>
+                        {unitsForBuilding.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.unitNumber} (Floor {u.floor})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    disabled={loading}
+                    className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {editing ? "Save Changes" : "Create User"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* MODE 2: ADD EXISTING USER */}
+            {!editing && addMode === "EXISTING" && (
+              <form onSubmit={handleAttachExisting} className="space-y-4 p-5">
+                {attachError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+                  >
+                    {attachError}
+                  </p>
+                )}
+
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-600">Filter by Role:</span>
+                    <div className="flex flex-wrap gap-1">
+                      {ATTACH_ROLE_FILTERS.map((rf) => (
+                        <button
+                          key={rf}
+                          type="button"
+                          onClick={() => {
+                            setExistingRoleFilter(rf);
+                            setSelectedExistingId("");
+                          }}
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                            existingRoleFilter === rf
+                              ? "bg-[#2563EB] text-white"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                        >
+                          {rf === "ALL" ? "All Roles" : ROLE_LABELS[rf]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="search"
+                      value={existingQuery}
+                      onChange={(e) => setExistingQuery(e.target.value)}
+                      placeholder="Search registered users by name or email..."
+                      aria-label="Search existing registered users"
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                    />
+                  </div>
+                </div>
+
+                {/* Search Results List */}
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/40">
+                  {fetchingAvailable ? (
+                    <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-500">
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                      Searching registered accounts...
+                    </div>
+                  ) : availableUsers.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-xs text-slate-500">
+                      No matching registered accounts found. Try adjusting your search or role filter.
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-slate-200/80">
+                      {availableUsers.map((candidate) => {
+                        const isAvailable = candidate.status === "AVAILABLE";
+                        const isSelected = selectedExistingId === candidate.id && isAvailable;
+
+                        return (
+                          <li key={candidate.id}>
+                            <button
+                              type="button"
+                              disabled={!isAvailable}
+                              onClick={() => handleSelectExistingUser(candidate)}
+                              className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors ${
+                                isSelected
+                                  ? "bg-blue-50/90"
+                                  : isAvailable
+                                    ? "bg-white hover:bg-slate-50"
+                                    : "cursor-not-allowed bg-slate-50/90 opacity-65"
+                              }`}
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <span
+                                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                    isSelected
+                                      ? "border-blue-600 bg-blue-600 text-white"
+                                      : isAvailable
+                                        ? "border-slate-300 bg-white"
+                                        : "border-slate-200 bg-slate-100 text-slate-400"
+                                  }`}
+                                >
+                                  {isSelected ? (
+                                    <Check className="h-2.5 w-2.5" />
+                                  ) : !isAvailable ? (
+                                    <Lock className="h-2.5 w-2.5" />
+                                  ) : null}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="truncate text-sm font-medium text-slate-900">
+                                      {candidate.name}
+                                    </span>
+                                    <span
+                                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${ROLE_STYLES[candidate.role]}`}
+                                    >
+                                      {ROLE_LABELS[candidate.role]}
+                                    </span>
+                                  </div>
+                                  <p className="truncate text-xs text-slate-500">{candidate.email}</p>
+                                </div>
+                              </div>
+
+                              <div className="shrink-0">
+                                {candidate.status === "AVAILABLE" && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    {candidate.statusLabel}
+                                  </span>
+                                )}
+                                {candidate.status === "IN_YOUR_TEAM" && (
+                                  <span className="inline-flex items-center rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                    {candidate.statusLabel}
+                                  </span>
+                                )}
+                                {candidate.status === "ASSIGNED_OTHER" && (
+                                  <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                                    {candidate.statusLabel}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-slate-500">
+                  Residents and Managers can belong to at most one Owner. Technicians can work across multiple Owners simultaneously.
+                </p>
+
+                {/* Optional Organization + Resident Flat Assignment for Selected User */}
+                {selectedExistingUser && (
+                  <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-slate-900">
+                        Selected: {selectedExistingUser.name} ({ROLE_LABELS[selectedExistingUser.role]})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedExistingId("")}
+                        className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                      >
+                        Clear
+                      </button>
+                    </div>
+
+                    {selectedExistingUser.role !== "TECHNICIAN" && organizations.length > 0 && (
+                      <div className="space-y-1">
+                        <label htmlFor="att-org" className="block text-xs font-medium text-slate-700">
+                          Organization
+                        </label>
+                        <select
+                          id="att-org"
+                          value={attachOrgId}
+                          onChange={(e) => setAttachOrgId(e.target.value)}
+                          className={inputClass}
+                        >
+                          <option value="">None</option>
+                          {organizations.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {selectedExistingUser.role === "RESIDENT" && (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label htmlFor="att-bld" className="block text-xs font-medium text-slate-700">
+                            Assign Building <span className="text-slate-400">(optional)</span>
+                          </label>
+                          <select
+                            id="att-bld"
+                            value={attachBuildingId}
+                            onChange={(e) => {
+                              setAttachBuildingId(e.target.value);
+                              setAttachUnitId("");
+                            }}
+                            className={inputClass}
+                          >
+                            <option value="">Select building</option>
+                            {buildings.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label htmlFor="att-unit" className="block text-xs font-medium text-slate-700">
+                            Assign Unit / Flat <span className="text-slate-400">(optional)</span>
+                          </label>
+                          <select
+                            id="att-unit"
+                            value={attachUnitId}
+                            disabled={!attachBuildingId}
+                            onChange={(e) => setAttachUnitId(e.target.value)}
+                            className={inputClass}
+                          >
+                            <option value="">
+                              {attachBuildingId ? "No unit / Assign later" : "Choose building first"}
+                            </option>
+                            {attachUnitsForBuilding.map((u) => (
+                              <option key={u.id} value={u.id}>
+                                Unit {u.unitNumber} (Floor {u.floor})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    disabled={attachLoading}
+                    className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!selectedExistingUser || attachLoading}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    {attachLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <UserCheck className="h-4 w-4" />
+                    )}
+                    Add to Workspace
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
@@ -955,24 +1405,31 @@ export default function UserManager({
                 </p>
               )}
 
-              <div className="space-y-1.5">
-                <label htmlFor="acc-org" className="block text-sm font-medium text-slate-700">
-                  Link to Organization
-                </label>
-                <select
-                  id="acc-org"
-                  value={acceptOrgId}
-                  onChange={(e) => setAcceptOrgId(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="">None</option>
-                  {organizations.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {acceptingRequest.requestedRole === "TECHNICIAN" ? (
+                <p className="rounded-lg border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs text-slate-700">
+                  Technicians can collaborate across multiple Owners. Accepting links{" "}
+                  <strong>{acceptingRequest.requesterName}</strong> to your maintenance team so you can dispatch tickets to them.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  <label htmlFor="acc-org" className="block text-sm font-medium text-slate-700">
+                    Link to Organization
+                  </label>
+                  <select
+                    id="acc-org"
+                    value={acceptOrgId}
+                    onChange={(e) => setAcceptOrgId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">None</option>
+                    {organizations.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {acceptingRequest.requestedRole === "RESIDENT" && (
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -987,11 +1444,8 @@ export default function UserManager({
                       id="acc-bld"
                       value={acceptBuildingId}
                       onChange={(e) => {
-                        const nextBld = e.target.value;
-                        setAcceptBuildingId(nextBld);
-                        const firstU =
-                          buildings.find((b) => b.id === nextBld)?.units[0]?.id ?? "";
-                        setAcceptUnitId(firstU);
+                        setAcceptBuildingId(e.target.value);
+                        setAcceptUnitId("");
                       }}
                       className={inputClass}
                     >
