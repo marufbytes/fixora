@@ -13,6 +13,7 @@ export const profileSelect = {
   ownerId: true,
   createdAt: true,
   organization: { select: { id: true, name: true } },
+  ownedOrganizations: { orderBy: { createdAt: "asc" as const }, select: { id: true, name: true } },
   owner: {
     select: {
       id: true,

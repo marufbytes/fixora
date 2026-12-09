@@ -4,11 +4,16 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+
+const inputClass =
+  "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -17,7 +22,6 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
 
-    // Verify credentials using NextAuth
     const res = await signIn("credentials", {
       email,
       password,
@@ -27,19 +31,18 @@ export default function LoginPage() {
     setLoading(false);
 
     if (res?.error) {
-      setError("Invalid email or password");
+      setError("Invalid email or password.");
       return;
     }
 
-    // Redirect to dashboard on success
     router.push("/dashboard");
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Sign in to Fixora</h1>
-        <p className="mt-1 text-sm text-slate-500">Enter your credentials to access your workspace.</p>
+        <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in</h2>
+        <p className="mt-1 text-sm text-slate-500">Access your Fixora workspace.</p>
       </div>
 
       {error && (
@@ -49,48 +52,64 @@ export default function LoginPage() {
       )}
 
       <div className="space-y-1.5">
-        <label htmlFor="email" className="block text-sm font-medium text-slate-700">Email</label>
+        <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+          Email
+        </label>
         <input
           id="email"
           type="email"
           required
           autoComplete="email"
+          placeholder="you@example.com"
           value={email}
-          className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+          className={inputClass}
           onChange={(e) => setEmail(e.target.value)}
         />
       </div>
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label htmlFor="password" className="block text-sm font-medium text-slate-700">Password</label>
+          <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+            Password
+          </label>
           <Link href="/forgot-password" className="text-xs font-medium text-blue-600 hover:text-blue-700">
             Forgot password?
           </Link>
         </div>
-        <input
-          id="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <div className="relative">
+          <input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            required
+            autoComplete="current-password"
+            value={password}
+            className={`${inputClass} pr-10`}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
 
       <button
         type="submit"
         disabled={loading}
-        className="h-10 w-full rounded-lg bg-[#2563EB] text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
       >
+        {loading && <Loader2 className="h-4 w-4 animate-spin" />}
         {loading ? "Signing in..." : "Sign in"}
       </button>
 
       <p className="text-center text-sm text-slate-600">
-        Don&apos;t have an account?{" "}
+        New to Fixora?{" "}
         <Link href="/register" className="font-medium text-blue-600 hover:text-blue-700">
-          Register
+          Create an account
         </Link>
       </p>
     </form>

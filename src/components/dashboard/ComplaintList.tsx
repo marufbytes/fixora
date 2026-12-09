@@ -38,26 +38,22 @@ export interface CategoryFilterOption {
   name: string;
 }
 
-const ROLE_COPY: Record<Role, { title: string; subtitle: string; empty: string }> = {
+const ROLE_COPY: Record<Role, { title: string; empty: string }> = {
   RESIDENT: {
-    title: "My Maintenance Requests",
-    subtitle: "Track the maintenance complaints you have submitted.",
-    empty: "You haven't submitted any maintenance requests yet.",
+    title: "My Requests",
+    empty: "No maintenance requests submitted yet.",
   },
   TECHNICIAN: {
-    title: "My Assigned Tasks",
-    subtitle: "Maintenance tasks assigned to you for inspection and repair.",
-    empty: "No maintenance tasks have been assigned to you yet.",
+    title: "Assigned Tasks",
+    empty: "No tasks assigned to you yet.",
   },
   MANAGER: {
     title: "Maintenance Queue",
-    subtitle: "Review, prioritize, and assign incoming resident complaints.",
-    empty: "No complaints match the current filters.",
+    empty: "No complaints match your filters.",
   },
   OWNER: {
     title: "Maintenance Queue",
-    subtitle: "Monitor and manage maintenance complaints across your properties.",
-    empty: "No complaints match the current filters.",
+    empty: "No complaints match your filters.",
   },
 };
 
@@ -99,7 +95,6 @@ export default function ComplaintList({
     <>
       <PageHeader
         title={copy.title}
-        subtitle={copy.subtitle}
         action={
           canCreate ? (
             <Link
@@ -120,7 +115,7 @@ export default function ComplaintList({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by ticket ID, title, building, or unit..."
+              placeholder="Search tickets..."
               aria-label="Search tickets"
               className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
             />

@@ -119,7 +119,6 @@ export default function OrganizationManager({ organizations }: { organizations: 
     <>
       <PageHeader
         title="Organizations"
-        subtitle="Manage your organization and its multi-branch properties."
         action={
           <button
             type="button"
@@ -191,7 +190,7 @@ export default function OrganizationManager({ organizations }: { organizations: 
                           {org.address}
                         </span>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-400">-</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -271,7 +270,7 @@ export default function OrganizationManager({ organizations }: { organizations: 
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Fixora Properties — North Branch"
+                  placeholder="e.g. Fixora Properties North"
                   className={inputClass}
                 />
               </div>

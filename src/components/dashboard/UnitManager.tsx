@@ -376,7 +376,7 @@ export default function UnitManager({
                     className={inputClass}
                   />
                   <p className="text-xs text-slate-500">
-                    All listed units will be created on Floor {floor || "—"}. Duplicate unit numbers are prevented.
+                    All listed units will be created on Floor {floor || "-"}. Duplicate unit numbers are skipped.
                   </p>
                 </div>
               )}

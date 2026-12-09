@@ -53,6 +53,26 @@ export default async function SettingsPage() {
     });
   }
 
+  let workspaceLabel = "Not linked";
+  if (row.role === "OWNER") {
+    const orgNames = row.ownedOrganizations.map((o) => o.name);
+    workspaceLabel = orgNames.length > 0 ? orgNames.join(", ") : "Independent Owner";
+  } else if (row.role === "TECHNICIAN") {
+    if (linkedWorkspaces.length === 1) {
+      const ws = linkedWorkspaces[0];
+      workspaceLabel = ws.organizationName
+        ? `${ws.organizationName} (${ws.ownerName})`
+        : ws.ownerName;
+    } else if (linkedWorkspaces.length > 1) {
+      workspaceLabel = `${linkedWorkspaces.length} Owners (${linkedWorkspaces.map((w) => w.ownerName).join(", ")})`;
+    }
+  } else if (linkedWorkspaces[0]) {
+    const ws = linkedWorkspaces[0];
+    workspaceLabel = ws.organizationName
+      ? `${ws.organizationName} (${ws.ownerName})`
+      : ws.ownerName;
+  }
+
   const profile: UserProfileData = {
     id: row.id,
     name: row.name,
@@ -60,10 +80,9 @@ export default async function SettingsPage() {
     phone: row.phone,
     role: row.role,
     createdAt: row.createdAt.toISOString(),
-    organizationName:
-      row.organization?.name ?? linkedWorkspaces[0]?.organizationName ?? null,
+    workspaceLabel,
     unitSummary: row.unit
-      ? `${row.unit.building.name} · Unit ${row.unit.unitNumber} (Floor ${row.unit.floor})`
+      ? `${row.unit.building.name}, Unit ${row.unit.unitNumber} (Floor ${row.unit.floor})`
       : null,
     linkedWorkspaces,
   };

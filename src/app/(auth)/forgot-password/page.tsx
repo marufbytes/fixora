@@ -28,8 +28,8 @@ export default function ForgotPasswordPage() {
       >
         Send reset link
       </button>
-      <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
-        Form shell — password reset email delivery is not wired up yet.
+      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        Password reset email delivery is not configured yet.
       </p>
 
       <p className="text-center text-sm text-slate-600">

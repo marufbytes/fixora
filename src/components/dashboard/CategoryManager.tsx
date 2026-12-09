@@ -197,7 +197,7 @@ export default function CategoryManager({
                       </span>
                     </td>
                     <td className="max-w-[260px] truncate px-4 py-3 text-slate-600">
-                      {c.description ?? <span className="text-slate-400">—</span>}
+                      {c.description ?? <span className="text-slate-400">-</span>}
                     </td>
                     <td className="px-4 py-3">
                       {c.organizationName ? (

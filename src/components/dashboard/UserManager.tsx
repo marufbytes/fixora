@@ -473,12 +473,7 @@ export default function UserManager({
   return (
     <>
       <PageHeader
-        title="Users & Team Directory"
-        subtitle={
-          isOwner
-            ? "Manage your workspace team & residents, review incoming join requests, or view the platform directory."
-            : "Manage residents and technicians assigned to your Owner's workspace."
-        }
+        title="Users"
         action={
           <button
             type="button"
@@ -620,7 +615,7 @@ export default function UserManager({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-slate-600">
-                        {u.phone ?? <span className="text-slate-400">—</span>}
+                        {u.phone ?? <span className="text-slate-400">-</span>}
                       </td>
                       <td className="px-4 py-3 text-slate-600">
                         {u.role === "RESIDENT" ? (
@@ -757,7 +752,7 @@ export default function UserManager({
                           )}
                         </td>
                         <td className="max-w-[240px] truncate px-4 py-3 text-xs text-slate-600">
-                          {req.message ?? <span className="text-slate-400">—</span>}
+                          {req.message ?? <span className="text-slate-400">-</span>}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
                           {formatDate(req.createdAt)}
@@ -797,7 +792,7 @@ export default function UserManager({
         </section>
       )}
 
-      {/* TAB 3: OTHER USERS (READ-ONLY DIRECTORY — ZERO EDIT/DELETE & ZERO PRIVATE LEAKS) */}
+      {/* TAB 3: OTHER USERS (READ-ONLY DIRECTORY) */}
       {isOwner && sectionTab === "OTHER" && (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-200 p-3 lg:flex-row lg:items-center lg:justify-between">

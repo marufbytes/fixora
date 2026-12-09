@@ -9,7 +9,6 @@ import {
   DoorOpen,
   GitCompare,
   Loader2,
-  ShieldAlert,
   Sparkles,
   Tags,
   UploadCloud,
@@ -155,8 +154,8 @@ export default function NewComplaintForm({
   return (
     <>
       <PageHeader
-        title="Submit Maintenance Complaint"
-        subtitle="Describe the issue in English or Bangla — Fixora AI will triage priority, category, and duplicates automatically."
+        title="New Complaint"
+        subtitle="English or Bangla supported."
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -387,36 +386,24 @@ export default function NewComplaintForm({
           </div>
         </form>
 
-        <aside className="space-y-4">
-          <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-blue-900">
+        <aside>
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <Sparkles className="h-4 w-4 text-blue-600" />
-              What happens after you submit?
+              After you submit
             </div>
-            <ul className="mt-3.5 space-y-3 text-xs text-slate-700">
+            <ul className="mt-3.5 space-y-3 text-xs text-slate-600">
               <li className="flex items-start gap-2.5">
-                <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                <span>
-                  <strong className="font-semibold text-slate-900">Auto-Categorization:</strong> Fixora AI reads your English or Bangla description and routes it to the right trade team.
-                </span>
+                <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span>AI assigns category and priority automatically.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                <span>
-                  <strong className="font-semibold text-slate-900">Priority Detection:</strong> Emergency hazards (gas leak, pipe burst, electrical short, stuck lift) are escalated immediately.
-                </span>
+                <GitCompare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span>Recent duplicates in your building are flagged.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <GitCompare className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                <span>
-                  <strong className="font-semibold text-slate-900">Duplicate Check:</strong> Compares against active tickets in the same building from the last 7 days.
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                <span>
-                  <strong className="font-semibold text-slate-900">Instant Manager Alert:</strong> Building managers are notified and receive AI troubleshooting steps for the technician.
-                </span>
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                <span>Your building manager is notified right away.</span>
               </li>
             </ul>
           </div>

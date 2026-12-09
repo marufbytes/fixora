@@ -165,15 +165,11 @@ export default function FindOwnerPanel({
   return (
     <div className="space-y-5">
       <PageHeader
-        title={
-          isMultiOwnerTech
-            ? "Join Additional Owners"
-            : `Welcome, ${firstName} — Find & Join an Owner`
-        }
+        title={isMultiOwnerTech ? "Join Another Owner" : `Welcome, ${firstName}`}
         subtitle={
           isMultiOwnerTech
-            ? `You currently work with ${linkedSet.size} property ${linkedSet.size === 1 ? "Owner" : "Owners"}. Technicians can collaborate across multiple Owners simultaneously — search below to request to join another Owner's team.`
-            : `Your ${ROLE_LABELS[viewerRole]} account is not yet linked to a property Owner. Search for your Owner, Organization, or Building below and send a join request.`
+            ? `Linked to ${linkedSet.size} ${linkedSet.size === 1 ? "Owner" : "Owners"}. Request additional teams below.`
+            : "Search by owner, organization, or building to request access."
         }
       />
 
@@ -424,7 +420,7 @@ export default function FindOwnerPanel({
                     <option value="">Any / Not applicable</option>
                     {selectedOwner.buildings.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.name} — {b.address}
+                        {b.name} ({b.address})
                       </option>
                     ))}
                   </select>

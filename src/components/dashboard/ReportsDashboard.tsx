@@ -142,7 +142,7 @@ export default function ReportsDashboard({
   async function handleCopyReport() {
     if (!aiReport) return;
     const text = [
-      `Fixora Maintenance Performance Report — ${metrics.periodLabel} (${metrics.buildingName})`,
+      `Fixora Maintenance Report: ${metrics.periodLabel} (${metrics.buildingName})`,
       "",
       "EXECUTIVE SUMMARY",
       aiReport.executiveSummary,
@@ -175,7 +175,7 @@ export default function ReportsDashboard({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Monthly Analytics & AI Performance Report"
+        title="Monthly Reports"
         subtitle={`${metrics.periodLabel} · ${metrics.buildingName}`}
         action={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -233,7 +233,7 @@ export default function ReportsDashboard({
         />
         <StatCard
           label="Avg. Resolution Time"
-          value={summary.avgResolutionHours !== null ? `${summary.avgResolutionHours}h` : "—"}
+          value={summary.avgResolutionHours !== null ? `${summary.avgResolutionHours}h` : "-"}
           hint={
             summary.avgResolutionHours !== null
               ? "From ticket creation to resolution"
@@ -400,7 +400,7 @@ export default function ReportsDashboard({
                     <td className="px-5 py-3 font-medium text-emerald-700">{tech.completedCount}</td>
                     <td className="px-5 py-3 text-slate-600">{tech.activeCount}</td>
                     <td className="px-5 py-3 text-slate-600">
-                      {tech.avgResolutionHours !== null ? `${tech.avgResolutionHours}h` : "—"}
+                      {tech.avgResolutionHours !== null ? `${tech.avgResolutionHours}h` : "-"}
                     </td>
                     <td className="px-5 py-3 text-right">
                       <span

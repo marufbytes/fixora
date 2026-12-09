@@ -30,8 +30,8 @@ export default function ResetPasswordPage() {
       >
         Update password
       </button>
-      <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
-        Form shell — token validation and password update are not wired up yet.
+      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        Password reset token verification is not configured yet.
       </p>
 
       <p className="text-center text-sm text-slate-600">

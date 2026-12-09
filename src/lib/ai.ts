@@ -280,7 +280,7 @@ export async function analyzeComplaint(input: AnalyzeComplaintInput): Promise<An
       input.recentComplaints.length > 0
         ? input.recentComplaints
             .slice(0, 15)
-            .map((r) => `- ID: "${r.id}" (Unit ${r.unitNumber}): ${r.title} — ${r.description.slice(0, 140)}`)
+            .map((r) => `- ID: "${r.id}" (Unit ${r.unitNumber}): ${r.title}: ${r.description.slice(0, 140)}`)
             .join("\n")
         : "None";
 

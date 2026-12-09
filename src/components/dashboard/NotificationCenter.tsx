@@ -116,7 +116,6 @@ export default function NotificationCenter({
     <>
       <PageHeader
         title="Notifications"
-        subtitle="Ticket updates, technician assignments, and resolution alerts."
         action={
           <button
             type="button"

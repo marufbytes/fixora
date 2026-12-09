@@ -74,13 +74,6 @@ const STATUS_BAR_COLORS: Record<ComplaintStatus, string> = {
   CONFIRMED: "bg-teal-500",
 };
 
-const ROLE_SUBTITLES: Record<Role, string> = {
-  RESIDENT: "Track your submitted maintenance requests and confirm completed repairs.",
-  TECHNICIAN: "Manage your assigned maintenance tasks, update progress, and upload completion proof.",
-  MANAGER: "Triage incoming complaints, dispatch technicians, and monitor building operations.",
-  OWNER: "Executive overview of maintenance operations across your organizations and buildings.",
-};
-
 export default async function DashboardPage() {
   const user = await requireRole();
 
@@ -346,16 +339,13 @@ export default async function DashboardPage() {
     <div className="space-y-5">
       {/* Top Header Bar */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-              Welcome back, {firstName}
-            </h1>
-            <span className="rounded-md bg-[#2563EB] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
-              {ROLE_LABELS[user.role]}
-            </span>
-          </div>
-          <p className="mt-0.5 text-sm text-slate-500">{ROLE_SUBTITLES[user.role]}</p>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            Welcome back, {firstName}
+          </h1>
+          <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+            {ROLE_LABELS[user.role]}
+          </span>
         </div>
 
         {canCreate ? (
@@ -385,14 +375,12 @@ export default async function DashboardPage() {
 
       {/* Owner Portfolio Summary Strip */}
       {user.role === "OWNER" && ownerCounts && (
-        <section className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:grid-cols-4">
+        <section className="grid grid-cols-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           <Link
             href="/dashboard/organizations"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-50"
+            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-              <Landmark className="h-4 w-4" />
-            </span>
+            <Landmark className="h-4 w-4 shrink-0 text-blue-600" />
             <div>
               <p className="text-xs text-slate-500">Organizations</p>
               <p className="text-sm font-semibold text-slate-900">{ownerCounts[0]}</p>
@@ -400,11 +388,9 @@ export default async function DashboardPage() {
           </Link>
           <Link
             href="/dashboard/buildings"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-50"
+            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
-              <Building2 className="h-4 w-4" />
-            </span>
+            <Building2 className="h-4 w-4 shrink-0 text-violet-600" />
             <div>
               <p className="text-xs text-slate-500">Buildings</p>
               <p className="text-sm font-semibold text-slate-900">{ownerCounts[1]}</p>
@@ -412,11 +398,9 @@ export default async function DashboardPage() {
           </Link>
           <Link
             href="/dashboard/buildings"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-50"
+            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-              <DoorOpen className="h-4 w-4" />
-            </span>
+            <DoorOpen className="h-4 w-4 shrink-0 text-emerald-600" />
             <div>
               <p className="text-xs text-slate-500">Total Units</p>
               <p className="text-sm font-semibold text-slate-900">{ownerCounts[2]}</p>
@@ -424,13 +408,11 @@ export default async function DashboardPage() {
           </Link>
           <Link
             href="/dashboard/users"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-50"
+            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-              <Users className="h-4 w-4" />
-            </span>
+            <Users className="h-4 w-4 shrink-0 text-amber-600" />
             <div>
-              <p className="text-xs text-slate-500">My Team &amp; Residents</p>
+              <p className="text-xs text-slate-500">Team &amp; Residents</p>
               <p className="text-sm font-semibold text-slate-900">{ownerCounts[3]}</p>
             </div>
           </Link>
@@ -465,45 +447,40 @@ export default async function DashboardPage() {
       {/* Action / Attention Strip */}
       {user.role === "RESIDENT" ? (
         awaitingConfirm.length > 0 && (
-          <section className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <p className="flex items-center gap-2 text-sm font-semibold text-emerald-950">
+          <section className="overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50/60 px-4 py-2.5">
+              <p className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Repairs Awaiting Your Confirmation ({awaitingConfirm.length})
+                Awaiting Your Confirmation ({awaitingConfirm.length})
               </p>
-              <span className="text-xs text-emerald-800">
-                Click a ticket to review proof and confirm resolution
-              </span>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <ul className="divide-y divide-slate-100">
               {awaitingConfirm.map((c) => (
-                <Link
-                  key={c.id}
-                  href={`/dashboard/complaints/${c.id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-white px-3.5 py-2.5 shadow-sm hover:border-emerald-400"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-900">{c.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {formatTicketId(c.id)} · {c.unit.building.name} (Unit {c.unit.unitNumber})
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white">
-                    Confirm
-                  </span>
-                </Link>
+                <li key={c.id}>
+                  <Link
+                    href={`/dashboard/complaints/${c.id}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900">{c.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {formatTicketId(c.id)} · {c.unit.building.name} (Unit {c.unit.unitNumber})
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white">
+                      Confirm
+                    </span>
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )
       ) : urgentActive.length === 0 ? (
-        <section className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3">
+        <section className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-          <p className="text-xs font-medium text-emerald-900">
-            All clear — no urgent active issues.
-            <span className="ml-1 font-normal text-emerald-700">
-              No high or emergency priority complaints are currently awaiting action.
-            </span>
+          <p className="text-xs font-medium text-slate-700">
+            All clear. No urgent active issues right now.
           </p>
         </section>
       ) : (

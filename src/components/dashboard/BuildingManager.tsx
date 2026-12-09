@@ -188,7 +188,6 @@ export default function BuildingManager({
     <>
       <PageHeader
         title="Buildings"
-        subtitle="Manage properties, floors, and units across your organization."
         action={
           <button
             type="button"
@@ -430,7 +429,7 @@ export default function BuildingManager({
                         Initial Units <span className="text-xs font-normal text-slate-400">(Optional)</span>
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Quickly add flats now, or manage units anytime on the building page.
+                        Add flats now or manage them later.
                       </p>
                     </div>
                     <button

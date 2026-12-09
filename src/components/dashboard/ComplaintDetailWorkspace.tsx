@@ -633,7 +633,7 @@ export default function ComplaintDetailWorkspace({
                       {complaint.aiAnalysis.suggestedPriority ? (
                         <PriorityBadge priority={complaint.aiAnalysis.suggestedPriority} />
                       ) : (
-                        <span className="text-sm text-slate-500">—</span>
+                        <span className="text-sm text-slate-500">None</span>
                       )}
                     </div>
                   </div>

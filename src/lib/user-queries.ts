@@ -42,7 +42,7 @@ export interface PendingJoinRequestItem {
   createdAt: string;
 }
 
-/** Selection for my tenant users — never includes the password hash. */
+/** Selection for tenant users (excludes password hash). */
 const userListSelect = {
   id: true,
   name: true,
