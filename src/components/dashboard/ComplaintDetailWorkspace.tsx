@@ -596,89 +596,47 @@ export default function ComplaintDetailWorkspace({
             )}
           </section>
 
-          {/* 3. AI Triage & Troubleshooting Card */}
-          <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-blue-950">
-                <Sparkles className="h-4 w-4 text-blue-600" />
-                AI Maintenance Triage &amp; Troubleshooting
-              </h2>
-              {complaint.aiAnalysis?.assignedTeam && (
-                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">
-                  {complaint.aiAnalysis.assignedTeam}
-                </span>
-              )}
+          {/* 3. Ultra-Minimal AI Triage Card */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-blue-600" />
+              <h2 className="text-sm font-semibold text-slate-900">AI Triage</h2>
             </div>
 
             {!complaint.aiAnalysis ? (
-              <p className="mt-2 text-xs text-slate-500">
-                No AI triage analysis was recorded for this complaint.
-              </p>
+              <p className="mt-2 text-xs text-slate-500">No AI analysis.</p>
             ) : (
-              <div className="mt-3 space-y-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-lg border border-blue-100 bg-white p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                      Suggested Category
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-slate-900">
-                      {complaint.aiAnalysis.suggestedCategory ?? "General Maintenance"}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-blue-100 bg-white p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                      Suggested Priority
-                    </p>
-                    <div className="mt-1">
-                      {complaint.aiAnalysis.suggestedPriority ? (
-                        <PriorityBadge priority={complaint.aiAnalysis.suggestedPriority} />
-                      ) : (
-                        <span className="text-sm text-slate-500">None</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-blue-100 bg-white p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                      Assigned Trade Team
-                    </p>
-                    <p className="mt-1 truncate text-sm font-semibold text-slate-900">
-                      {complaint.aiAnalysis.assignedTeam ?? "General Maintenance Team"}
-                    </p>
-                  </div>
+              <div className="mt-3 space-y-3.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                    <Tags className="h-3 w-3 text-slate-500" />
+                    {complaint.aiAnalysis.suggestedCategory ?? "General"}
+                  </span>
+
+                  {complaint.aiAnalysis.suggestedPriority && (
+                    <PriorityBadge priority={complaint.aiAnalysis.suggestedPriority} />
+                  )}
+
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                    <Wrench className="h-3 w-3" />
+                    {(complaint.aiAnalysis.assignedTeam ?? "General")
+                      .split("&")[0]
+                      .replace(/\b(Maintenance|Facility|Specialist|Team)\b/gi, "")
+                      .trim() || "General"}
+                  </span>
                 </div>
 
-                {complaint.aiAnalysis.issueSummary && (
-                  <div className="rounded-lg border border-blue-100 bg-white p-3.5">
-                    <p className="text-xs font-semibold text-slate-700">Executive Issue Summary</p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                      {complaint.aiAnalysis.issueSummary}
-                    </p>
-                  </div>
-                )}
-
                 {complaint.aiAnalysis.troubleshootingSteps.length > 0 && (
-                  <div className="rounded-lg border border-blue-100 bg-white p-3.5">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                      <Wrench className="h-3.5 w-3.5 text-blue-600" />
-                      Technician Troubleshooting Checklist
-                    </p>
-                    <ol className="mt-2.5 space-y-2">
-                      {complaint.aiAnalysis.troubleshootingSteps.map((step, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5 text-xs text-slate-700">
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[11px] font-semibold text-blue-700">
-                            {idx + 1}
-                          </span>
-                          <span className="pt-0.5 leading-relaxed">{step}</span>
+                  <div className="border-t border-slate-100 pt-3">
+                    <p className="text-xs font-semibold text-slate-700">Quick Checklist</p>
+                    <ul className="mt-2 space-y-1.5">
+                      {complaint.aiAnalysis.troubleshootingSteps.slice(0, 3).map((step, idx) => (
+                        <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
+                          <span>{step}</span>
                         </li>
                       ))}
-                    </ol>
-                  </div>
-                )}
-
-                {complaint.aiAnalysis.suggestedResponse && (
-                  <div className="rounded-lg border border-blue-100 bg-white/80 p-3 text-xs text-slate-600">
-                    <span className="font-semibold text-slate-800">Suggested Resident Response: </span>
-                    {complaint.aiAnalysis.suggestedResponse}
+                    </ul>
                   </div>
                 )}
               </div>

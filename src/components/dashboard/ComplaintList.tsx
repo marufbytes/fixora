@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ClipboardList, Eye, Plus, Search } from "lucide-react";
+import { AlertTriangle, Building2, ClipboardList, Eye, Plus, Search } from "lucide-react";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import {
@@ -33,49 +33,52 @@ export interface ComplaintListItem {
   commentsCount: number;
 }
 
+export interface BuildingIssueItem {
+  id: string;
+  title: string;
+  categoryId: string | null;
+  categoryName: string;
+  priority: ComplaintPriority;
+  status: ComplaintStatus;
+  createdAt: string;
+  isMine: boolean;
+}
+
 export interface CategoryFilterOption {
   id: string;
   name: string;
 }
 
-const ROLE_COPY: Record<Role, { title: string; empty: string }> = {
-  RESIDENT: {
-    title: "My Requests",
-    empty: "No maintenance requests submitted yet.",
-  },
-  TECHNICIAN: {
-    title: "Assigned Tasks",
-    empty: "No tasks assigned to you yet.",
-  },
-  MANAGER: {
-    title: "Maintenance Queue",
-    empty: "No complaints match your filters.",
-  },
-  OWNER: {
-    title: "Maintenance Queue",
-    empty: "No complaints match your filters.",
-  },
+const ROLE_TITLES: Record<Role, string> = {
+  RESIDENT: "Complaints",
+  TECHNICIAN: "Assigned Tasks",
+  MANAGER: "Maintenance Queue",
+  OWNER: "Maintenance Queue",
 };
 
 const PRIORITIES: readonly ComplaintPriority[] = ["LOW", "MEDIUM", "HIGH", "EMERGENCY"];
 
 export default function ComplaintList({
   complaints,
+  buildingIssues = [],
+  residentBuildingName = null,
   categories,
   role,
   canCreate,
 }: {
   complaints: ComplaintListItem[];
+  buildingIssues?: BuildingIssueItem[];
+  residentBuildingName?: string | null;
   categories: CategoryFilterOption[];
   role: Role;
   canCreate: boolean;
 }) {
+  const isResident = role === "RESIDENT";
+  const [residentTab, setResidentTab] = useState<"MINE" | "BUILDING">("MINE");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [priorityFilter, setPriorityFilter] = useState<string>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
-
-  const copy = ROLE_COPY[role];
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -91,10 +94,24 @@ export default function ComplaintList({
     });
   }, [complaints, search, statusFilter, priorityFilter, categoryFilter]);
 
+  const filteredBuildingIssues = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return buildingIssues.filter((item) => {
+      if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
+      if (priorityFilter !== "ALL" && item.priority !== priorityFilter) return false;
+      if (categoryFilter !== "ALL" && item.categoryId !== categoryFilter) return false;
+      if (q) {
+        const hay = `${item.title} ${item.categoryName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [buildingIssues, search, statusFilter, priorityFilter, categoryFilter]);
+
   return (
     <>
       <PageHeader
-        title={copy.title}
+        title={ROLE_TITLES[role]}
         action={
           canCreate ? (
             <Link
@@ -107,6 +124,57 @@ export default function ComplaintList({
         }
       />
 
+      {/* Resident View Switcher: My Complaints | Building Issues */}
+      {isResident && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setResidentTab("MINE")}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                residentTab === "MINE"
+                  ? "bg-[#0F172A] text-white shadow-sm"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <ClipboardList className="h-3.5 w-3.5" />
+              My Complaints
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px]">
+                {complaints.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setResidentTab("BUILDING")}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                residentTab === "BUILDING"
+                  ? "bg-[#0F172A] text-white shadow-sm"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              Building Issues
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] ${
+                  residentTab === "BUILDING"
+                    ? "bg-white/15 text-white"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {buildingIssues.length}
+              </span>
+            </button>
+          </div>
+
+          {residentTab === "BUILDING" && residentBuildingName && (
+            <span className="text-xs font-medium text-slate-500">
+              {residentBuildingName} (Read-only)
+            </span>
+          )}
+        </div>
+      )}
+
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-2 border-b border-slate-200 p-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -117,7 +185,7 @@ export default function ComplaintList({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search tickets..."
               aria-label="Search tickets"
-              className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
           </div>
 
@@ -125,7 +193,7 @@ export default function ComplaintList({
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             aria-label="Status filter"
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             <option value="ALL">All statuses</option>
             {STATUS_ORDER.map((s) => (
@@ -139,7 +207,7 @@ export default function ComplaintList({
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
             aria-label="Priority filter"
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             <option value="ALL">All priorities</option>
             {PRIORITIES.map((p) => (
@@ -153,7 +221,7 @@ export default function ComplaintList({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Category filter"
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             <option value="ALL">All categories</option>
             {categories.map((cat) => (
@@ -164,8 +232,72 @@ export default function ComplaintList({
           </select>
         </div>
 
-        {filtered.length === 0 ? (
-          <EmptyState icon={ClipboardList} title="No tickets found" description={copy.empty} />
+        {/* Building Issues Read-Only Table (Resident Tab 2) */}
+        {isResident && residentTab === "BUILDING" ? (
+          !residentBuildingName ? (
+            <EmptyState icon={Building2} title="No building assigned." description="" />
+          ) : filteredBuildingIssues.length === 0 ? (
+            <EmptyState icon={Building2} title="No building issues." description="" />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Title</th>
+                    <th className="px-4 py-2.5 font-medium">Category</th>
+                    <th className="px-4 py-2.5 font-medium">Priority</th>
+                    <th className="px-4 py-2.5 font-medium">Status</th>
+                    <th className="px-4 py-2.5 font-medium">Date</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredBuildingIssues.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50/70">
+                      <td className="max-w-[280px] px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate font-medium text-slate-900">{item.title}</span>
+                          {item.isMine && (
+                            <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                              Mine
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                          {item.categoryName}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <PriorityBadge priority={item.priority} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <StatusBadge status={item.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-500">
+                        {formatDate(item.createdAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        {item.isMine ? (
+                          <Link
+                            href={`/dashboard/complaints/${item.id}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-blue-600"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> View
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-slate-400">Read-only</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={ClipboardList} title="No tickets found." description="" />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] text-left text-sm">
@@ -200,7 +332,7 @@ export default function ComplaintList({
                         </Link>
                         {c.isDuplicate && (
                           <span
-                            title="Flagged as potential duplicate by AI Triage"
+                            title="Potential duplicate"
                             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20"
                           >
                             <AlertTriangle className="h-3 w-3" /> Duplicate

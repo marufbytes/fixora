@@ -156,6 +156,7 @@ export type NavIconName =
   | "dashboard"
   | "complaints"
   | "newComplaint"
+  | "explore"
   | "notifications"
   | "organizations"
   | "buildings"
@@ -190,6 +191,12 @@ const NAV_CONFIG: { title: string; items: NavItem[] }[] = [
         icon: "newComplaint",
         roles: COMPLAINT_SUBMITTERS,
         requiresTenant: true,
+      },
+      {
+        label: "Browse Issues",
+        href: "/dashboard/explore",
+        icon: "explore",
+        roles: ["TECHNICIAN"],
       },
       {
         label: "Join Another Owner",

@@ -252,12 +252,7 @@ export default function FindOwnerPanel({
       {/* Search Owners Directory */}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">Find an Organization Owner</h2>
-            <p className="text-xs text-slate-500">
-              Search by Owner name, email, organization name, or building name/address.
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold text-slate-900">Owners</h2>
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -272,11 +267,7 @@ export default function FindOwnerPanel({
         </div>
 
         {filteredOwners.length === 0 ? (
-          <EmptyState
-            icon={UserPlus}
-            title="No matching Owners found"
-            description="Try searching with a different Owner name, email, organization, or building."
-          />
+          <EmptyState icon={UserPlus} title="No owners found." />
         ) : (
           <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
             {filteredOwners.map((owner) => {

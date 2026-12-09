@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  Award,
   BarChart3,
   Check,
   CheckCircle2,
@@ -142,22 +141,16 @@ export default function ReportsDashboard({
   async function handleCopyReport() {
     if (!aiReport) return;
     const text = [
-      `Fixora Maintenance Report: ${metrics.periodLabel} (${metrics.buildingName})`,
+      `Fixora Report: ${metrics.periodLabel} (${metrics.buildingName})`,
       "",
-      "EXECUTIVE SUMMARY",
+      "SUMMARY",
       aiReport.executiveSummary,
       "",
-      "KEY FINDINGS",
-      ...aiReport.keyFindings.map((f) => `- ${f}`),
+      "KEY INSIGHTS",
+      ...aiReport.keyFindings.slice(0, 3).map((f) => `- ${f}`),
       "",
-      "TOP ISSUE PATTERN",
-      aiReport.topIssueInsight,
-      "",
-      "TECHNICIAN RECOGNITION",
-      aiReport.technicianHighlight,
-      "",
-      "ACTIONABLE RECOMMENDATIONS",
-      ...aiReport.recommendations.map((r, idx) => `${idx + 1}. ${r}`),
+      "TOP ACTIONS",
+      ...aiReport.recommendations.slice(0, 2).map((r, idx) => `${idx + 1}. ${r}`),
     ].join("\n");
 
     try {
@@ -175,8 +168,7 @@ export default function ReportsDashboard({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Monthly Reports"
-        subtitle={`${metrics.periodLabel} · ${metrics.buildingName}`}
+        title="Reports"
         action={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <input
@@ -423,23 +415,18 @@ export default function ReportsDashboard({
         )}
       </section>
 
-      {/* AI Maintenance Performance Report Generator */}
-      <section className="rounded-xl border border-blue-200 bg-gradient-to-b from-blue-50/70 to-white p-5 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <Sparkles className="h-4 w-4 text-blue-600" />
-              AI Maintenance Performance Report Generator
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Synthesizes monthly volume, category bottlenecks, technician turnaround, and executive recommendations.
-            </p>
-          </div>
+      {/* Minimal AI Report */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <Sparkles className="h-4 w-4 text-blue-600" />
+            AI Performance Report
+          </h2>
           {aiReport && (
             <button
               type="button"
               onClick={handleCopyReport}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 print:hidden"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 print:hidden"
             >
               {copied ? (
                 <>
@@ -447,120 +434,87 @@ export default function ReportsDashboard({
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5" /> Copy Report
+                  <Copy className="h-3.5 w-3.5" /> Copy
                 </>
               )}
             </button>
           )}
         </div>
 
-        <form onSubmit={handleGenerateAiReport} className="mt-4 flex flex-col gap-2 sm:flex-row print:hidden">
+        <form onSubmit={handleGenerateAiReport} className="mt-3.5 flex flex-col gap-2 sm:flex-row print:hidden">
           <input
             type="text"
             value={customFocus}
             onChange={(e) => setCustomFocus(e.target.value)}
-            placeholder="Optional custom focus (e.g. Highlight recurring plumbing issues and response delays)..."
+            placeholder="Optional focus (e.g. plumbing delays)"
             aria-label="Custom report focus"
-            className="h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
           <button
             type="submit"
             disabled={generatingAi || loadingMetrics}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
           >
             {generatingAi ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Generating Report...
+                Generating...
               </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4" />
-                Generate AI Report
+                Generate
               </>
             )}
           </button>
         </form>
 
         {aiReport ? (
-          <div className="mt-5 space-y-4">
-            <div className="rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-blue-700">
-                  Executive Summary
+          <div className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
+            <div className="py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Summary
                 </h3>
                 {generatedAt && (
                   <span className="text-[11px] text-slate-400">
-                    Generated {new Date(generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {new Date(generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
-                {aiReport.executiveSummary}
-              </p>
+              <p className="mt-1 text-sm text-slate-800">{aiReport.executiveSummary}</p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Key Findings
-                </h3>
-                <ul className="mt-2.5 space-y-2 text-xs text-slate-700">
-                  {aiReport.keyFindings.map((finding, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
-                      <span className="leading-relaxed">{finding}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="space-y-4">
-                <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <Tags className="h-3.5 w-3.5 text-blue-600" />
-                    Top Issue Pattern
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-                    {aiReport.topIssueInsight}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-800">
-                    <Award className="h-3.5 w-3.5 text-emerald-600" />
-                    Technician Recognition
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-emerald-950">
-                    {aiReport.technicianHighlight}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Actionable Recommendations
+            <div className="py-3.5">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Key Insights
               </h3>
-              <ol className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {aiReport.recommendations.map((rec, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2.5 rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 text-xs text-slate-700"
-                  >
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-semibold text-white">
-                      {idx + 1}
-                    </span>
-                    <span className="leading-relaxed">{rec}</span>
+              <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
+                {aiReport.keyFindings.slice(0, 3).map((finding, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
+                    <span>{finding}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pt-3.5">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Top Actions
+              </h3>
+              <ol className="mt-2 space-y-1.5 text-xs text-slate-700">
+                {aiReport.recommendations.slice(0, 2).map((rec, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="font-semibold text-blue-600">{idx + 1}.</span>
+                    <span>{rec}</span>
                   </li>
                 ))}
               </ol>
             </div>
           </div>
         ) : (
-          <p className="mt-4 rounded-lg border border-dashed border-blue-200 bg-white/70 px-4 py-6 text-center text-xs text-slate-500">
-            Click <strong className="font-semibold text-slate-700">Generate AI Report</strong> above to produce an executive analysis for {metrics.periodLabel} ({metrics.buildingName}).
-          </p>
+          <p className="mt-4 py-4 text-center text-xs text-slate-400">No report generated yet.</p>
         )}
       </section>
     </div>

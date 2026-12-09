@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Building2,
+  Check,
   ClipboardList,
   DoorOpen,
   Layers,
@@ -41,6 +42,13 @@ interface InitialUnitDraft {
   floor: string;
 }
 
+interface ExistingBuildingUnit {
+  id: string;
+  unitNumber: string;
+  floor: string;
+  _count: { residents: number; complaints: number };
+}
+
 const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200";
 
@@ -62,6 +70,18 @@ export default function BuildingManager({
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+
+  // Inline unit management inside Edit Building modal
+  const [existingUnits, setExistingUnits] = useState<ExistingBuildingUnit[]>([]);
+  const [loadingUnits, setLoadingUnits] = useState(false);
+  const [unitError, setUnitError] = useState("");
+  const [newUnitNumber, setNewUnitNumber] = useState("");
+  const [newUnitFloor, setNewUnitFloor] = useState("1");
+  const [addingUnit, setAddingUnit] = useState(false);
+  const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
+  const [editUnitNumber, setEditUnitNumber] = useState("");
+  const [editUnitFloor, setEditUnitFloor] = useState("");
+  const [busyUnitId, setBusyUnitId] = useState<string | null>(null);
 
   const totalUnits = buildings.reduce((sum, b) => sum + b.unitsCount, 0);
   const totalOpenComplaints = buildings.reduce((sum, b) => sum + b.openComplaintsCount, 0);
@@ -98,6 +118,24 @@ export default function BuildingManager({
     setInitialUnits((prev) => prev.filter((u) => u.key !== key));
   }
 
+  async function loadBuildingUnits(buildingId: string) {
+    setLoadingUnits(true);
+    setUnitError("");
+    try {
+      const res = await fetch(`/api/buildings/${buildingId}`);
+      const data = await res.json();
+      if (res.ok && Array.isArray(data?.building?.units)) {
+        setExistingUnits(data.building.units);
+      } else {
+        setUnitError(data.error || "Failed to load units.");
+      }
+    } catch {
+      setUnitError("Network error while loading units.");
+    } finally {
+      setLoadingUnits(false);
+    }
+  }
+
   function openEdit(b: BuildingItem) {
     setEditing(b);
     setName(b.name);
@@ -105,7 +143,105 @@ export default function BuildingManager({
     setTotalFloors(String(b.totalFloors));
     setOrganizationId(b.organizationId ?? "");
     setError("");
+    setExistingUnits([]);
+    setUnitError("");
+    setNewUnitNumber("");
+    setNewUnitFloor("1");
+    setEditingUnitId(null);
     setModalOpen(true);
+    void loadBuildingUnits(b.id);
+  }
+
+  async function handleAddUnitInEdit() {
+    if (!editing) return;
+    if (!newUnitNumber.trim() || !newUnitFloor.trim()) {
+      setUnitError("Enter unit number and floor.");
+      return;
+    }
+    setUnitError("");
+    setAddingUnit(true);
+    try {
+      const res = await fetch(`/api/buildings/${editing.id}/units`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          unitNumber: newUnitNumber.trim(),
+          floor: newUnitFloor.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setUnitError(data.error || "Failed to add unit.");
+      } else {
+        setNewUnitNumber("");
+        await loadBuildingUnits(editing.id);
+        router.refresh();
+      }
+    } catch {
+      setUnitError("Network error while adding unit.");
+    } finally {
+      setAddingUnit(false);
+    }
+  }
+
+  function startEditUnit(u: ExistingBuildingUnit) {
+    setEditingUnitId(u.id);
+    setEditUnitNumber(u.unitNumber);
+    setEditUnitFloor(u.floor);
+    setUnitError("");
+  }
+
+  async function handleSaveUnitInEdit(unitId: string) {
+    if (!editing) return;
+    if (!editUnitNumber.trim() || !editUnitFloor.trim()) {
+      setUnitError("Unit number and floor are required.");
+      return;
+    }
+    setUnitError("");
+    setBusyUnitId(unitId);
+    try {
+      const res = await fetch(`/api/units/${unitId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          unitNumber: editUnitNumber.trim(),
+          floor: editUnitFloor.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setUnitError(data.error || "Failed to update unit.");
+      } else {
+        setEditingUnitId(null);
+        await loadBuildingUnits(editing.id);
+        router.refresh();
+      }
+    } catch {
+      setUnitError("Network error while updating unit.");
+    } finally {
+      setBusyUnitId(null);
+    }
+  }
+
+  async function handleDeleteUnitInEdit(u: ExistingBuildingUnit) {
+    if (!editing) return;
+    if (!window.confirm(`Delete Unit ${u.unitNumber}?`)) return;
+    setUnitError("");
+    setBusyUnitId(u.id);
+    try {
+      const res = await fetch(`/api/units/${u.id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        setUnitError(data.error || "Failed to delete unit.");
+      } else {
+        await loadBuildingUnits(editing.id);
+        router.refresh();
+      }
+    } catch {
+      setUnitError("Network error while deleting unit.");
+    } finally {
+      setBusyUnitId(null);
+    }
   }
 
   function closeModal() {
@@ -224,11 +360,7 @@ export default function BuildingManager({
         </div>
 
         {buildings.length === 0 ? (
-          <EmptyState
-            icon={Building2}
-            title="No buildings yet"
-            description="Add your first building to configure floors and units."
-          />
+          <EmptyState icon={Building2} title="No buildings yet." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[740px] text-left text-sm">
@@ -479,6 +611,147 @@ export default function BuildingManager({
                       ))}
                     </div>
                   )}
+                </div>
+              )}
+
+              {editing && (
+                <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-slate-800">
+                      Units ({existingUnits.length})
+                    </p>
+                  </div>
+
+                  {unitError && (
+                    <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">
+                      {unitError}
+                    </p>
+                  )}
+
+                  {/* Quick Add Unit Row */}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newUnitNumber}
+                      onChange={(e) => setNewUnitNumber(e.target.value)}
+                      placeholder="Unit No. (e.g. 2B)"
+                      aria-label="New unit number"
+                      className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <input
+                      type="text"
+                      value={newUnitFloor}
+                      onChange={(e) => setNewUnitFloor(e.target.value)}
+                      placeholder="Floor"
+                      aria-label="New unit floor"
+                      className="h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <button
+                      type="button"
+                      disabled={addingUnit}
+                      onClick={handleAddUnitInEdit}
+                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                    >
+                      {addingUnit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                      Add
+                    </button>
+                  </div>
+
+                  {/* Existing Units List */}
+                  <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white">
+                    {loadingUnits ? (
+                      <div className="flex items-center justify-center gap-2 py-6 text-xs text-slate-400">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                        Loading units...
+                      </div>
+                    ) : existingUnits.length === 0 ? (
+                      <p className="py-5 text-center text-xs text-slate-400">No units yet.</p>
+                    ) : (
+                      <ul className="divide-y divide-slate-100">
+                        {existingUnits.map((u) => {
+                          const isEditingThis = editingUnitId === u.id;
+                          const isBusy = busyUnitId === u.id;
+                          const hasComplaints = u._count.complaints > 0;
+
+                          return (
+                            <li key={u.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                              {isEditingThis ? (
+                                <>
+                                  <div className="flex flex-1 items-center gap-1.5">
+                                    <input
+                                      type="text"
+                                      value={editUnitNumber}
+                                      onChange={(e) => setEditUnitNumber(e.target.value)}
+                                      aria-label="Edit unit number"
+                                      className="h-8 flex-1 rounded border border-slate-300 px-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={editUnitFloor}
+                                      onChange={(e) => setEditUnitFloor(e.target.value)}
+                                      aria-label="Edit unit floor"
+                                      className="h-8 w-20 rounded border border-slate-300 px-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                                    />
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleSaveUnitInEdit(u.id)}
+                                      title="Save unit"
+                                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                                    >
+                                      {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => setEditingUnitId(null)}
+                                      title="Cancel"
+                                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-500 hover:bg-slate-50"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="min-w-0">
+                                    <span className="font-medium text-slate-900">Unit {u.unitNumber}</span>
+                                    <span className="ml-2 text-slate-400">Floor {u.floor}</span>
+                                    {hasComplaints && (
+                                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                                        {u._count.complaints} tickets
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditUnit(u)}
+                                      title="Edit unit"
+                                      className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy || hasComplaints}
+                                      onClick={() => handleDeleteUnitInEdit(u)}
+                                      title={hasComplaints ? "Cannot delete unit with tickets" : "Delete unit"}
+                                      className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-35"
+                                    >
+                                      {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               )}
 

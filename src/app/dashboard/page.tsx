@@ -533,16 +533,11 @@ export default async function DashboardPage() {
           </div>
 
           {recent.length === 0 ? (
-            <div className="flex flex-col items-center px-6 py-12 text-center">
+            <div className="flex flex-col items-center px-6 py-10 text-center">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                 <Inbox className="h-5 w-5" />
               </span>
-              <h3 className="mt-3 text-sm font-semibold text-slate-900">No complaints yet</h3>
-              <p className="mt-1 max-w-xs text-xs text-slate-500">
-                {user.role === "TECHNICIAN"
-                  ? "Tasks assigned to you by a manager will appear here."
-                  : "Submitted maintenance requests will appear here in real time."}
-              </p>
+              <h3 className="mt-3 text-sm font-semibold text-slate-900">No complaints yet.</h3>
             </div>
           ) : (
             <div className="overflow-x-auto">

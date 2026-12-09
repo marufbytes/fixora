@@ -580,8 +580,7 @@ export default function UserManager({
           {filtered.length === 0 ? (
             <EmptyState
               icon={Users}
-              title="No workspace members found"
-              description="Create a new user, attach an existing registered account, or accept a pending join request."
+              title="No members yet."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -695,12 +694,7 @@ export default function UserManager({
       {isOwner && sectionTab === "REQUESTS" && (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Pending Join Requests</h2>
-              <p className="text-xs text-slate-500">
-                Approve self-registered residents, managers, and technicians requesting to join your workspace.
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold text-slate-900">Pending Join Requests</h2>
             <span className="text-xs font-medium text-slate-500">
               {joinRequests.length} pending
             </span>
@@ -709,8 +703,7 @@ export default function UserManager({
           {joinRequests.length === 0 ? (
             <EmptyState
               icon={UserPlus}
-              title="No pending join requests"
-              description="When residents, technicians, or managers send a request to join your workspace, it will appear here."
+              title="No pending requests."
             />
           ) : (
             <div className="overflow-x-auto">
@@ -831,8 +824,7 @@ export default function UserManager({
           {filteredOtherUsers.length === 0 ? (
             <EmptyState
               icon={Eye}
-              title="No external users found"
-              description="Other Owners and unassigned users on Fixora appear here in read-only mode."
+              title="No other users."
             />
           ) : (
             <div className="overflow-x-auto">

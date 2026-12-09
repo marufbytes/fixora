@@ -46,100 +46,93 @@ interface CategoryRule {
 const CATEGORY_RULES: CategoryRule[] = [
   {
     category: "Plumbing",
-    team: "Plumbing & Water Systems Team",
+    team: "Plumbing",
     keywords: [
       "water", "leak", "pipe", "drain", "sink", "toilet", "flush", "faucet", "tap", "flood", "sewage", "geyser",
       "পানি", "লিক", "পাইপ", "কল", "টয়লেট", "বাথরুম", "ড্রেন", "বেসিন", "ফ্লাশ",
     ],
     steps: [
-      "Shut off the local water isolation valve if active leaking is present.",
-      "Inspect pipe joints, seals, traps, and supply lines for visible cracks or blockages.",
-      "Clear drainage obstruction or replace faulty washers/fittings and pressure-test for leaks.",
-      "Dry affected surfaces and confirm normal water flow with the resident.",
+      "Shut off local water valve.",
+      "Inspect joints, seals, and supply lines.",
+      "Replace faulty fittings and test flow.",
     ],
   },
   {
     category: "Electrical",
-    team: "Electrical & Power Maintenance Team",
+    team: "Electrical",
     keywords: [
       "electric", "power", "spark", "short circuit", "circuit", "breaker", "fuse", "light", "bulb", "switch", "socket", "outlet", "wiring", "voltage", "generator",
       "বিদ্যুৎ", "কারেন্ট", "বাত্তি", "লাইট", "সুইচ", "সকেট", "শর্ট সার্কিট", "তার", "ফ্যান", "জেনারেটর",
     ],
     steps: [
-      "Turn off the corresponding circuit breaker at the distribution panel before inspection.",
-      "Test voltage and continuity across the affected switch, outlet, or fixture.",
-      "Replace damaged wiring, socket, or breaker components according to safety standards.",
-      "Restore power and verify stable operation under load.",
+      "Switch off the circuit breaker.",
+      "Test voltage at switch or outlet.",
+      "Replace damaged part and verify load.",
     ],
   },
   {
     category: "HVAC/AC",
-    team: "HVAC & Climate Control Team",
+    team: "HVAC/AC",
     keywords: [
       "ac", "air condition", "hvac", "cooling", "heating", "thermostat", "vent", "compressor", "refrigerant", "filter",
       "এসি", "ঠান্ডা", "গরম", "বাতাস", "কম্প্রেসার",
     ],
     steps: [
-      "Inspect and clean air filters, evaporator coils, and condensate drain lines.",
-      "Check thermostat calibration and electrical supply to the indoor and outdoor units.",
-      "Measure refrigerant pressure and inspect compressor/fan operation.",
-      "Verify target cooling performance and check for condensate drips.",
+      "Clean air filter and drain line.",
+      "Check thermostat and power supply.",
+      "Verify compressor operation and cooling.",
     ],
   },
   {
     category: "Appliance",
-    team: "Appliance & Lift Systems Team",
+    team: "Appliance",
     keywords: [
       "appliance", "fridge", "refrigerator", "oven", "stove", "burner", "microwave", "washing machine", "washer", "dryer", "geyser", "heater", "elevator", "lift", "stuck", "cabin", "lift door",
       "লিফট", "আটকে", "গিজার", "ফ্রিজ", "চুলা", "ওভেন",
     ],
     steps: [
-      "Confirm safety and disconnect power or gas supply to the appliance if a hazard exists.",
-      "Inspect appliance controls, sensors, heating elements, or motor assemblies.",
-      "Repair or replace faulty components according to manufacturer specifications.",
-      "Run an operational test cycle to confirm safe functionality.",
+      "Disconnect power before inspection.",
+      "Check controls, sensors, or motor.",
+      "Repair component and run test cycle.",
     ],
   },
   {
     category: "Carpentry",
-    team: "Carpentry & Fixtures Team",
+    team: "Carpentry",
     keywords: [
       "door", "window", "lock", "hinge", "cabinet", "wood", "drawer", "handle", "glass", "latch",
       "দরজা", "জানালা", "তালা", "কাঠ", "কেবিনেট", "হ্যান্ডেল", "ছিটকিনি",
     ],
     steps: [
-      "Inspect alignment of door/window frames, hinges, and locking mechanisms.",
-      "Tighten, lubricate, or replace worn hinges, handles, or latches.",
-      "Plane or adjust wood/frame clearance for smooth closing.",
-      "Verify secure locking and smooth operation with the resident.",
+      "Check frame, hinges, and lock alignment.",
+      "Tighten or replace worn hardware.",
+      "Test smooth closing and locking.",
     ],
   },
   {
     category: "Cleaning/Pest",
-    team: "Sanitation & Pest Control Team",
+    team: "Cleaning",
     keywords: [
       "clean", "garbage", "trash", "waste", "smell", "odor", "pest", "cockroach", "rat", "rodent", "mosquito", "termite", "ant", "stain", "corridor", "stair",
       "ময়লা", "পরিষ্কার", "আবর্জনা", "দুর্গন্ধ", "তেলাপোকা", "মশা", "ইঁদুর", "পোকা",
     ],
     steps: [
-      "Inspect the reported area and remove accumulated waste or debris.",
-      "Sanitize surfaces using appropriate disinfectant and deodorizing agents.",
-      "Apply targeted pest-control treatment if insect or rodent activity is present.",
-      "Confirm cleanliness standards and schedule follow-up inspection.",
+      "Clear waste from affected area.",
+      "Sanitize and deodorize surfaces.",
+      "Apply pest treatment if needed.",
     ],
   },
   {
     category: "Structural",
-    team: "Civil & Structural Maintenance Team",
+    team: "Structural",
     keywords: [
       "wall", "ceiling", "roof", "floor", "tile", "crack", "damp", "seepage", "plaster", "paint", "concrete", "balcony", "railing",
       "দেয়াল", "ছাদ", "মেঝে", "টাইলস", "ফাটল", "ড্যাম্প", "প্লাস্টার", "রং",
     ],
     steps: [
-      "Inspect the affected wall, ceiling, or floor area to assess structural integrity and moisture source.",
-      "Remove loose plaster, damaged tiles, or peeling surface material safely.",
-      "Apply waterproofing, mortar, tile replacement, or surface refinishing as required.",
-      "Allow proper curing and verify clean finish with the resident.",
+      "Inspect surface and moisture source.",
+      "Remove loose plaster or damaged tile.",
+      "Patch, seal, and refinish area.",
     ],
   },
 ];
@@ -211,14 +204,13 @@ function runFallbackAnalyzer(input: AnalyzeComplaintInput): AnalyzeComplaintResu
 
   const baseCategory = bestRule ? bestRule.category : "General";
   const suggestedCategory = matchAvailableCategory(baseCategory, input.categories);
-  const assignedTeam = bestRule ? bestRule.team : "General Facility Maintenance Team";
+  const assignedTeam = bestRule ? bestRule.team : "General";
   const troubleshootingSteps = bestRule
     ? bestRule.steps
     : [
-        "Inspect the reported location and verify the issue details with the resident.",
-        "Identify required tools or replacement parts needed for safe repair.",
-        "Complete the maintenance work and test functionality.",
-        "Update ticket status and attach completion notes.",
+        "Inspect reported location on site.",
+        "Repair or replace faulty part.",
+        "Confirm working state with resident.",
       ];
 
   let suggestedPriority: TriagePriority = "MEDIUM";
@@ -300,15 +292,17 @@ Return strictly valid JSON with this exact shape:
 {
   "suggestedCategory": "Closest category name from Available categories",
   "suggestedPriority": "LOW" | "MEDIUM" | "HIGH" | "EMERGENCY",
-  "issueSummary": "Concise 1-2 sentence executive summary of the issue",
-  "assignedTeam": "Recommended maintenance team name",
-  "suggestedResponse": "Polite, reassuring response message to the resident",
-  "troubleshootingSteps": ["Step 1", "Step 2", "Step 3", "Step 4"],
+  "issueSummary": "Short 1-sentence summary",
+  "assignedTeam": "Short 1-2 word trade name like Plumbing, Electrical, Carpentry, HVAC/AC",
+  "suggestedResponse": "Short polite acknowledgement",
+  "troubleshootingSteps": ["Short step under 8 words", "Short step under 8 words", "Short step under 8 words"],
   "isDuplicate": boolean,
   "duplicateOfId": "matching complaint ID from Recent open complaints if isDuplicate is true, otherwise null"
 }
 
 Rules:
+- Keep troubleshootingSteps to at most 3 ultra-short steps (under 8 words each).
+- Keep assignedTeam to a short trade name only (no long phrases like "Team").
 - Use EMERGENCY for life/property hazards (water pipe burst, flooding, gas leak, fire/smoke, electrical sparks/short circuit, person stuck in elevator).
 - Use HIGH for major service outages (no water, power outage, broken main lock, elevator out of service, severe leak).
 - Flag isDuplicate=true only if the new complaint clearly describes the same physical incident as one of the recent open complaints.`;
@@ -372,7 +366,7 @@ Rules:
 
     const troubleshootingSteps =
       Array.isArray(parsed?.troubleshootingSteps) && parsed.troubleshootingSteps.length > 0
-        ? parsed.troubleshootingSteps.map((s: unknown) => String(s ?? "").trim()).filter(Boolean).slice(0, 5)
+        ? parsed.troubleshootingSteps.map((s: unknown) => String(s ?? "").trim()).filter(Boolean).slice(0, 3)
         : fallback.troubleshootingSteps;
 
     const validIds = new Set(input.recentComplaints.map((r) => r.id));
@@ -407,78 +401,58 @@ function buildFallbackMonthlyReport(
 
   if (summary.totalComplaints === 0) {
     return {
-      executiveSummary: `No maintenance complaints were recorded for ${buildingName} during ${periodLabel}. Facility operations remained stable with zero emergency incidents or backlog accumulation.`,
+      executiveSummary: `No maintenance tickets were logged for ${buildingName} in ${periodLabel}.`,
       keyFindings: [
-        `0 maintenance tickets submitted in ${periodLabel} across ${buildingName}.`,
-        "No open backlog or emergency escalations pending dispatch.",
-        "Preventive maintenance inspections can proceed on their regular schedule.",
+        `0 tickets opened across ${buildingName}.`,
+        "No urgent or overdue maintenance backlog.",
+        "Operations stayed completely clear all month.",
       ],
-      topIssueInsight:
-        "No recurring category patterns detected this period due to zero ticket volume.",
-      technicianHighlight:
-        "No technician assignments were required during this reporting window.",
+      topIssueInsight: "",
+      technicianHighlight: "",
       recommendations: [
-        "Conduct routine preventive checks on plumbing, electrical panels, and elevators.",
-        "Verify that residents are onboarded and assigned to their respective building units.",
-        "Keep default maintenance categories and technician rosters up to date.",
+        "Run routine preventive checks on plumbing and power.",
+        "Verify all resident unit assignments stay current.",
       ],
       source: "fallback",
     };
   }
 
-  const avgTimeText =
+  const avgText =
     summary.avgResolutionHours !== null
-      ? `an average resolution time of ${summary.avgResolutionHours} hours`
-      : "resolutions currently in progress";
+      ? ` in ${summary.avgResolutionHours}h average`
+      : "";
 
-  const executiveSummary = `During ${periodLabel} (${buildingName}), Fixora processed ${summary.totalComplaints} maintenance complaints, achieving a ${summary.resolutionRate}% resolution rate (${summary.resolvedCount} resolved, ${summary.openCount} open) with ${avgTimeText}.${
-    customFocus ? ` Focus note addressed: "${customFocus}".` : ""
+  const executiveSummary = `${buildingName} logged ${summary.totalComplaints} tickets in ${periodLabel} with a ${summary.resolutionRate}% resolution rate${avgText}.${
+    customFocus ? ` Focus: ${customFocus}.` : ""
   }`;
 
   const keyFindings: string[] = [
-    `Total volume of ${summary.totalComplaints} tickets: ${summary.resolvedCount} resolved (${summary.resolutionRate}%) and ${summary.openCount} currently active in the queue.`,
+    `${summary.resolvedCount} resolved and ${summary.openCount} still open.`,
     topCat
-      ? `${topCat.categoryName} was the highest-volume category, accounting for ${topCat.count} tickets (${topCat.percentage}% of monthly demand).`
-      : "Ticket volume was distributed evenly across general maintenance categories.",
+      ? `${topCat.categoryName} led volume with ${topCat.count} tickets (${topCat.percentage}%).`
+      : "Issues were spread evenly across categories.",
     summary.emergencyCount > 0
-      ? `${summary.emergencyCount} EMERGENCY priority incident(s) and ${metrics.byPriority.HIGH} HIGH priority ticket(s) required rapid response.`
-      : `0 EMERGENCY incidents occurred; ${metrics.byPriority.HIGH} HIGH priority ticket(s) were logged.`,
-    summary.duplicateCount > 0
-      ? `AI triage flagged ${summary.duplicateCount} potential duplicate report(s), reducing redundant technician dispatches.`
-      : "No duplicate complaint clusters were detected this month.",
+      ? `${summary.emergencyCount} emergency and ${metrics.byPriority.HIGH} high priority tickets logged.`
+      : topTech
+        ? `${topTech.name} completed ${topTech.completedCount} of ${topTech.totalAssigned} jobs.`
+        : `0 emergency incidents and ${summary.duplicateCount} AI duplicates flagged.`,
   ];
-
-  const topIssueInsight = topCat
-    ? `${topCat.categoryName} generated ${topCat.count} requests (${topCat.percentage}% of total volume) in ${buildingName}. Proactive inspection of shared ${topCat.categoryName.toLowerCase()} infrastructure is recommended to reduce repeat tickets next month.`
-    : "No single category dominated the maintenance queue during this period.";
-
-  const technicianHighlight = topTech
-    ? `${topTech.name} led the technician team with ${topTech.completedCount} completed jobs out of ${topTech.totalAssigned} assigned (${topTech.completionRate}% completion rate)${
-        topTech.avgResolutionHours !== null
-          ? ` and an average turnaround of ${topTech.avgResolutionHours} hours`
-          : ""
-      }.`
-    : "No technicians were assigned to tickets during this period.";
 
   const recommendations: string[] = [
     topCat
-      ? `Schedule preventive maintenance for ${topCat.categoryName} systems to curb the #1 source of resident complaints (${topCat.percentage}%).`
-      : "Maintain weekly preventive walk-throughs across common building utilities.",
+      ? `Inspect ${topCat.categoryName.toLowerCase()} systems to cut repeat tickets.`
+      : "Schedule monthly preventive checks on shared utilities.",
     summary.openCount > 0
-      ? `Prioritize clearing the ${summary.openCount} open ticket(s) (${metrics.byStatus.PENDING} pending assignment, ${metrics.byStatus.IN_PROGRESS + metrics.byStatus.ASSIGNED} in progress).`
-      : "All tickets for the period are resolved; encourage residents to confirm any remaining completed items.",
-    summary.emergencyCount > 0
-      ? `Review root causes for the ${summary.emergencyCount} emergency ticket(s) and stock critical spare parts on-site.`
-      : "Keep emergency escalation protocols active for plumbing, electrical, and lift systems.",
-    "Balance technician workloads using the active-task counter when dispatching new complaints.",
+      ? `Clear ${summary.openCount} open tickets starting with pending triage.`
+      : "Prompt residents to confirm completed repairs.",
   ];
 
   return {
     executiveSummary,
-    keyFindings,
-    topIssueInsight,
-    technicianHighlight,
-    recommendations,
+    keyFindings: keyFindings.slice(0, 3),
+    topIssueInsight: "",
+    technicianHighlight: "",
+    recommendations: recommendations.slice(0, 2),
     source: "fallback",
   };
 }
@@ -495,8 +469,8 @@ export async function generateMonthlyAIReport(
   }
 
   try {
-    const prompt = `You are an executive facility management AI analyst for Fixora.
-Generate a formal, data-driven monthly maintenance performance report in English based on the following metrics:
+    const prompt = `You are a concise maintenance analyst for Fixora.
+Summarize these monthly metrics in ultra-short English with ZERO em-dashes:
 
 Period: ${metrics.periodLabel} (${metrics.month})
 Scope: ${metrics.buildingName}
@@ -504,16 +478,14 @@ Summary: ${JSON.stringify(metrics.summary)}
 By Category: ${JSON.stringify(metrics.byCategory)}
 By Status: ${JSON.stringify(metrics.byStatus)}
 By Priority: ${JSON.stringify(metrics.byPriority)}
-Technician Performance: ${JSON.stringify(metrics.technicianPerformance)}
-Manager Custom Focus: ${trimmedFocus ?? "None"}
+Technicians: ${JSON.stringify(metrics.technicianPerformance)}
+Custom Focus: ${trimmedFocus ?? "None"}
 
-Return strictly valid JSON with this exact shape:
+Return strictly valid JSON:
 {
-  "executiveSummary": "2-3 sentence formal executive summary citing exact numbers from the metrics",
-  "keyFindings": ["Finding 1", "Finding 2", "Finding 3", "Finding 4"],
-  "topIssueInsight": "1-2 sentences analyzing the top complaint category and recurring patterns",
-  "technicianHighlight": "1-2 sentences recognizing top technician performance and workload balance",
-  "recommendations": ["Actionable recommendation 1", "Actionable recommendation 2", "Actionable recommendation 3", "Actionable recommendation 4"]
+  "executiveSummary": "Max 1 short sentence citing exact numbers.",
+  "keyFindings": ["Under 12 words", "Under 12 words", "Under 12 words"],
+  "recommendations": ["Short action item", "Short action item"]
 }`;
 
     const controller = new AbortController();
@@ -556,29 +528,19 @@ Return strictly valid JSON with this exact shape:
 
     const keyFindings =
       Array.isArray(parsed?.keyFindings) && parsed.keyFindings.length > 0
-        ? parsed.keyFindings.map((s: unknown) => String(s ?? "").trim()).filter(Boolean).slice(0, 6)
+        ? parsed.keyFindings.map((s: unknown) => String(s ?? "").trim()).filter(Boolean).slice(0, 3)
         : fallback.keyFindings;
-
-    const topIssueInsight =
-      typeof parsed?.topIssueInsight === "string" && parsed.topIssueInsight.trim()
-        ? parsed.topIssueInsight.trim()
-        : fallback.topIssueInsight;
-
-    const technicianHighlight =
-      typeof parsed?.technicianHighlight === "string" && parsed.technicianHighlight.trim()
-        ? parsed.technicianHighlight.trim()
-        : fallback.technicianHighlight;
 
     const recommendations =
       Array.isArray(parsed?.recommendations) && parsed.recommendations.length > 0
-        ? parsed.recommendations.map((s: unknown) => String(s ?? "").trim()).filter(Boolean).slice(0, 6)
+        ? parsed.recommendations.map((s: unknown) => String(s ?? "").trim()).filter(Boolean).slice(0, 2)
         : fallback.recommendations;
 
     return {
       executiveSummary,
       keyFindings: keyFindings.length > 0 ? keyFindings : fallback.keyFindings,
-      topIssueInsight,
-      technicianHighlight,
+      topIssueInsight: "",
+      technicianHighlight: "",
       recommendations: recommendations.length > 0 ? recommendations : fallback.recommendations,
       source: "gemini",
     };
